@@ -1,0 +1,7 @@
+
+.env
+frontend/client/config.js
+.venv/
+venv/
+__pycache__/
+node_modules/
