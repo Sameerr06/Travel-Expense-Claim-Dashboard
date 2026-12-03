@@ -1,0 +1,126 @@
+"""Supabase repository for claims, trips, expense_policies, profiles, and claim_reviews."""
+
+from typing import Any, Optional
+
+from supabase import Client, create_client
+
+from ..config import get_settings
+from ..errors import AppError
+
+_supabase_client: Optional[Client] = None
+
+
+def get_supabase_client() -> Client:
+    """Lazily create and return the Supabase client."""
+    global _supabase_client
+    if _supabase_client is not None:
+        return _supabase_client
+
+    settings = get_settings()
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise AppError(
+            status_code=500,
+            code="configuration_error",
+            message="Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in backend/.env",
+        )
+    _supabase_client = create_client(
+        settings.supabase_url, settings.supabase_service_role_key
+    )
+    return _supabase_client
+
+
+class ClaimsRepository:
+    """Repository wrapping all Supabase queries for the claims domain."""
+
+    def __init__(self, client: Optional[Client] = None) -> None:
+        self._client = client
+
+    @property
+    def client(self) -> Client:
+        return self._client or get_supabase_client()
+
+    def list_claims(
+        self,
+        employee_id: Optional[str] = None,
+        status_filter: Optional[str] = None,
+    ) -> list[dict[str, Any]]:
+        """List claims, optionally filtered by owner and/or status."""
+        query = self.client.table("claims").select("*")
+        if employee_id:
+            query = query.eq("employee_id", employee_id)
+        if status_filter:
+            query = query.eq("status", status_filter)
+        result = query.order("created_at", desc=False).execute()
+        return result.data or []
+
+    def get_claim_by_id(self, claim_id: str) -> Optional[dict[str, Any]]:
+        """Fetch a single claim by UUID, or None if not found."""
+        result = (
+            self.client.table("claims").select("*").eq("id", claim_id).limit(1).execute()
+        )
+        return result.data[0] if result.data else None
+
+    def get_claim_reviews(self, claim_id: str) -> list[dict[str, Any]]:
+        """Fetch review history rows for a claim ordered oldest first."""
+        result = (
+            self.client.table("claim_reviews")
+            .select("*")
+            .eq("claim_id", claim_id)
+            .order("created_at", desc=False)
+            .execute()
+        )
+        return result.data or []
+
+    def get_trip_by_id(self, trip_id: str) -> Optional[dict[str, Any]]:
+        """Fetch a trip by UUID, or None if not found."""
+        result = (
+            self.client.table("trips").select("*").eq("id", trip_id).limit(1).execute()
+        )
+        return result.data[0] if result.data else None
+
+    def get_policy_by_category(self, category: str) -> Optional[dict[str, Any]]:
+        """Fetch the expense policy for a category, or None if missing."""
+        result = (
+            self.client.table("expense_policies")
+            .select("*")
+            .eq("category", category)
+            .limit(1)
+            .execute()
+        )
+        return result.data[0] if result.data else None
+
+    def get_profile_by_id(self, profile_id: str) -> Optional[dict[str, Any]]:
+        """Fetch a user profile by UUID, or None if not found."""
+        result = (
+            self.client.table("profiles")
+            .select("*")
+            .eq("id", profile_id)
+            .limit(1)
+            .execute()
+        )
+        return result.data[0] if result.data else None
+
+    def create_claim(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Insert a new claim row and return the persisted record."""
+        result = self.client.table("claims").insert(payload).execute()
+        if not result.data:
+            raise AppError(
+                status_code=500,
+                code="database_error",
+                message="Claim was not saved",
+            )
+        return result.data[0]
+
+    def update_claim(self, claim_id: str, updates: dict[str, Any]) -> dict[str, Any]:
+        """Update an existing claim row and return the updated record."""
+        result = (
+            self.client.table("claims").update(updates).eq("id", claim_id).execute()
+        )
+        if not result.data:
+            raise AppError(
+                status_code=404,
+                code="not_found",
+                message="Claim not found",
+                field="id",
+            )
+        return result.data[0]
