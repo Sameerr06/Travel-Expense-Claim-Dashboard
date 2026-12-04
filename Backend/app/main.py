@@ -8,14 +8,16 @@ from fastapi.responses import JSONResponse
 from .config import get_settings
 from .errors import AppError
 from .routers.claims import router as claims_router
+from .routers.meta import router as meta_router
 
 settings = get_settings()
 
 app = FastAPI(title="Travel & Expense Review API", version="0.1.0")
 
+default_origins = ["http://127.0.0.1:5500", "http://localhost:5500"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.allowed_origins or ["http://127.0.0.1:5500"],
+    allow_origins=settings.allowed_origins or default_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -86,3 +88,4 @@ def health() -> dict[str, str]:
 
 
 app.include_router(claims_router)
+app.include_router(meta_router)

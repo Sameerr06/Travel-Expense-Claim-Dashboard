@@ -1,0 +1,268 @@
+"""Integration tests for /api/claims, /api/trips, /api/policies, and CORS."""
+
+import copy
+import sys
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, Optional
+from unittest.mock import Mock, patch
+from uuid import uuid4
+
+import jwt
+from fastapi.testclient import TestClient
+
+BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+from app.auth import (  # noqa: E402
+    AuthenticatedUser,
+    _verify_token_and_get_user_id,
+    get_current_user,
+)
+from app.main import app  # noqa: E402
+from app.routers.claims import get_claims_repo  # noqa: E402
+
+PRIYA_ID = "11111111-1111-4111-8111-111111111111"
+ARJUN_ID = "22222222-2222-4222-8222-222222222222"
+MEENA_ID = "33333333-3333-4333-8333-333333333333"
+
+TRIP_PRIYA_1 = "44444444-4444-4444-8444-444444444441"
+TRIP_MEENA_1 = "44444444-4444-4444-8444-444444444442"
+UNKNOWN_UUID = "99999999-9999-4999-8999-999999999999"
+
+CLAIM_C101 = "55555555-5555-4555-8555-555555555101"
+CLAIM_C105 = "55555555-5555-4555-8555-555555555105"
+
+
+class InMemoryClaimsRepo:
+    def __init__(self) -> None:
+        now = "2026-12-02T09:00:00Z"
+        self.trips = {
+            TRIP_PRIYA_1: {
+                "id": TRIP_PRIYA_1,
+                "employee_id": PRIYA_ID,
+                "name": "Chennai Client Visit",
+                "start_date": "2026-11-24",
+                "end_date": "2026-11-26",
+            },
+            TRIP_MEENA_1: {
+                "id": TRIP_MEENA_1,
+                "employee_id": MEENA_ID,
+                "name": "Bengaluru Training",
+                "start_date": "2026-11-17",
+                "end_date": "2026-11-18",
+            },
+        }
+        self.policies = {
+            "Meals": {"category": "Meals", "limit_amount": 1500.00},
+            "Travel": {"category": "Travel", "limit_amount": 5000.00},
+            "Lodging": {"category": "Lodging", "limit_amount": 4000.00},
+        }
+        self.claims: list[dict[str, Any]] = [
+            {
+                "id": CLAIM_C101,
+                "trip_id": TRIP_PRIYA_1,
+                "employee_id": PRIYA_ID,
+                "category": "Meals",
+                "amount": 1500.00,
+                "expense_date": "2026-11-25",
+                "description": "C-101: Team lunch during client visit",
+                "receipt_path": "receipts/c-101.jpg",
+                "status": "Submitted",
+                "created_at": now,
+                "updated_at": now,
+            },
+            {
+                "id": CLAIM_C105,
+                "trip_id": TRIP_PRIYA_1,
+                "employee_id": PRIYA_ID,
+                "category": "Travel",
+                "amount": 3200.00,
+                "expense_date": "2026-11-19",
+                "description": "Cab to the vendor office and back",
+                "receipt_path": "receipts/c-105.jpg",
+                "status": "Approved",
+                "created_at": now,
+                "updated_at": now,
+            },
+        ]
+        self.reviews = [
+            {
+                "id": "66666666-6666-4666-8666-666666666601",
+                "claim_id": CLAIM_C105,
+                "reviewer_id": ARJUN_ID,
+                "decision": "Approved",
+                "comment": "Within policy",
+                "created_at": now,
+            }
+        ]
+
+    def list_claims(
+        self, employee_id: Optional[str] = None, status_filter: Optional[str] = None
+    ) -> list[dict[str, Any]]:
+        rows = self.claims
+        if employee_id:
+            rows = [c for c in rows if c["employee_id"] == employee_id]
+        if status_filter:
+            rows = [c for c in rows if c["status"] == status_filter]
+        return copy.deepcopy(rows)
+
+    def get_claim_by_id(self, claim_id: str) -> Optional[dict[str, Any]]:
+        for c in self.claims:
+            if c["id"] == claim_id:
+                return copy.deepcopy(c)
+        return None
+
+    def get_claim_reviews(self, claim_id: str) -> list[dict[str, Any]]:
+        return copy.deepcopy([r for r in self.reviews if r["claim_id"] == claim_id])
+
+    def get_trip_by_id(self, trip_id: str) -> Optional[dict[str, Any]]:
+        return copy.deepcopy(self.trips.get(trip_id))
+
+    def list_trips_for_employee(self, employee_id: str) -> list[dict[str, Any]]:
+        return copy.deepcopy(
+            [t for t in self.trips.values() if t["employee_id"] == employee_id]
+        )
+
+    def get_policy_by_category(self, category: str) -> Optional[dict[str, Any]]:
+        return copy.deepcopy(self.policies.get(category))
+
+    def list_policies(self) -> list[dict[str, Any]]:
+        return copy.deepcopy(list(self.policies.values()))
+
+    def create_claim(self, payload: dict[str, Any]) -> dict[str, Any]:
+        now = datetime.now(timezone.utc).isoformat()
+        row = {
+            "id": str(uuid4()),
+            **payload,
+            "created_at": now,
+            "updated_at": now,
+        }
+        self.claims.append(row)
+        return copy.deepcopy(row)
+
+    def update_claim(self, claim_id: str, updates: dict[str, Any]) -> dict[str, Any]:
+        for c in self.claims:
+            if c["id"] == claim_id:
+                c.update(updates)
+                return copy.deepcopy(c)
+        raise KeyError(claim_id)
+
+
+class ClaimsIntegrationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.repo = InMemoryClaimsRepo()
+        self.active_user = AuthenticatedUser(
+            id=PRIYA_ID, role="employee", email="priya@example.com"
+        )
+        app.dependency_overrides[get_claims_repo] = lambda: self.repo
+        app.dependency_overrides[get_current_user] = lambda: self.active_user
+        self.client = TestClient(app)
+
+    def tearDown(self) -> None:
+        app.dependency_overrides.clear()
+
+    def test_health_and_cors_header(self) -> None:
+        res = self.client.get("/health", headers={"Origin": "http://127.0.0.1:5500"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.headers.get("access-control-allow-origin"), "http://127.0.0.1:5500")
+
+    def test_lookup_trips_and_policies(self) -> None:
+        trips_res = self.client.get("/api/trips")
+        self.assertEqual(trips_res.status_code, 200)
+        self.assertEqual(len(trips_res.json()), 1)
+        self.assertEqual(trips_res.json()[0]["id"], TRIP_PRIYA_1)
+
+        policies_res = self.client.get("/api/policies")
+        self.assertEqual(policies_res.status_code, 200)
+        self.assertEqual(len(policies_res.json()), 3)
+
+    def test_create_read_edit_roundtrip(self) -> None:
+        before = len(self.repo.claims)
+        create_res = self.client.post(
+            "/api/claims",
+            json={
+                "trip_id": TRIP_PRIYA_1,
+                "category": "Meals",
+                "amount": 1200.00,
+                "expense_date": "2026-11-25",
+                "description": "Team lunch",
+                "receipt_path": "receipts/new.jpg",
+            },
+        )
+        self.assertEqual(create_res.status_code, 201)
+        claim_id = create_res.json()["id"]
+        self.assertEqual(len(self.repo.claims), before + 1)
+
+        read_res = self.client.get(f"/api/claims/{claim_id}")
+        self.assertEqual(read_res.status_code, 200)
+        self.assertEqual(read_res.json()["id"], claim_id)
+
+        patch_res = self.client.patch(
+            f"/api/claims/{claim_id}",
+            json={"amount": 1350.00, "description": "Team lunch updated"},
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        self.assertEqual(patch_res.json()["amount"], 1350.00)
+
+    def test_malformed_amount_returns_400_and_keeps_count(self) -> None:
+        before = len(self.repo.claims)
+        res = self.client.post(
+            "/api/claims",
+            json={
+                "trip_id": TRIP_PRIYA_1,
+                "category": "Meals",
+                "amount": "abc",
+                "expense_date": "2026-11-28",
+                "description": "Lunch",
+            },
+        )
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["error"]["field"], "amount")
+        self.assertEqual(len(self.repo.claims), before)
+
+    def test_unknown_claim_returns_404(self) -> None:
+        res = self.client.get(f"/api/claims/{UNKNOWN_UUID}")
+        self.assertEqual(res.status_code, 404)
+
+    def test_disallowed_owner_edit_returns_403(self) -> None:
+        self.active_user = AuthenticatedUser(
+            id=MEENA_ID, role="employee", email="meena@example.com"
+        )
+        res = self.client.patch(f"/api/claims/{CLAIM_C101}", json={"amount": 100.00})
+        self.assertEqual(res.status_code, 403)
+
+    def test_edit_approved_claim_returns_409(self) -> None:
+        res = self.client.patch(f"/api/claims/{CLAIM_C105}", json={"amount": 100.00})
+        self.assertEqual(res.status_code, 409)
+
+
+class TokenVerificationTests(unittest.TestCase):
+    @patch("app.auth.get_supabase_client")
+    @patch(
+        "app.auth.jwt.decode",
+        side_effect=jwt.InvalidSignatureError("invalid signature"),
+    )
+    @patch("app.auth.get_settings")
+    def test_local_signature_failure_falls_back_to_supabase_auth(
+        self, get_settings: Mock, decode_token: Mock, get_client: Mock
+    ) -> None:
+        get_settings.return_value.supabase_jwt_secret = "configured-secret"
+        auth_client = Mock()
+        auth_client.auth.get_user.return_value = SimpleNamespace(
+            user=SimpleNamespace(id=PRIYA_ID, email="priya@example.com")
+        )
+        get_client.return_value = auth_client
+
+        identity = _verify_token_and_get_user_id("supabase-access-token")
+
+        self.assertEqual(identity, (PRIYA_ID, "priya@example.com"))
+        decode_token.assert_called_once()
+        auth_client.auth.get_user.assert_called_once_with("supabase-access-token")
+
+
+if __name__ == "__main__":
+    unittest.main()

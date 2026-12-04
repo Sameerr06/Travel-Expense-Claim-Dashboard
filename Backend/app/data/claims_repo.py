@@ -78,6 +78,17 @@ class ClaimsRepository:
         )
         return result.data[0] if result.data else None
 
+    def list_trips_for_employee(self, employee_id: str) -> list[dict[str, Any]]:
+        """List trips owned by the given employee."""
+        result = (
+            self.client.table("trips")
+            .select("*")
+            .eq("employee_id", employee_id)
+            .order("start_date", desc=True)
+            .execute()
+        )
+        return result.data or []
+
     def get_policy_by_category(self, category: str) -> Optional[dict[str, Any]]:
         """Fetch the expense policy for a category, or None if missing."""
         result = (
@@ -88,6 +99,16 @@ class ClaimsRepository:
             .execute()
         )
         return result.data[0] if result.data else None
+
+    def list_policies(self) -> list[dict[str, Any]]:
+        """List all expense policy categories and limits."""
+        result = (
+            self.client.table("expense_policies")
+            .select("*")
+            .order("category", desc=False)
+            .execute()
+        )
+        return result.data or []
 
     def get_profile_by_id(self, profile_id: str) -> Optional[dict[str, Any]]:
         """Fetch a user profile by UUID, or None if not found."""

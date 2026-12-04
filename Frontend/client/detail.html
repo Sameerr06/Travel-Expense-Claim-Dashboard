@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claim Detail — Travel &amp; Expense Review</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <h1>Expense Claim Detail</h1>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="index.html" class="btn btn-secondary">Back to Claims</a>
+        <a href="create.html" class="btn">New Claim</a>
+      </nav>
+    </header>
+
+    <main>
+      <div id="detail-banner" class="banner" hidden role="alert"></div>
+      <div id="detail-loading" class="card muted" hidden>Loading claim...</div>
+
+      <section id="not-found-card" class="card" hidden>
+        <h2>Claim not found</h2>
+        <p class="muted">No expense claim matches this ID, or you do not have access to it.</p>
+        <a href="index.html" class="btn">Return to Claims List</a>
+      </section>
+
+      <section id="detail-card" class="card" hidden>
+        <div class="toolbar">
+          <div>
+            <span class="muted">Status:</span>
+            <span id="claim-status-badge" class="badge"></span>
+          </div>
+          <div class="actions-row" style="margin-top: 0;">
+            <a id="edit-claim-link" href="#" class="btn" hidden>Edit Claim</a>
+          </div>
+        </div>
+
+        <dl class="detail-grid">
+          <div class="detail-item">
+            <dt>Claim ID</dt>
+            <dd id="detail-id"></dd>
+          </div>
+          <div class="detail-item">
+            <dt>Trip</dt>
+            <dd id="detail-trip"></dd>
+          </div>
+          <div class="detail-item">
+            <dt>Owner ID</dt>
+            <dd id="detail-owner"></dd>
+          </div>
+          <div class="detail-item">
+            <dt>Category</dt>
+            <dd id="detail-category"></dd>
+          </div>
+          <div class="detail-item">
+            <dt>Amount</dt>
+            <dd id="detail-amount"></dd>
+          </div>
+          <div class="detail-item">
+            <dt>Expense Date</dt>
+            <dd id="detail-date"></dd>
+          </div>
+          <div class="detail-item">
+            <dt>Receipt</dt>
+            <dd id="detail-receipt"></dd>
+          </div>
+        </dl>
+
+        <div class="field">
+          <dt class="muted" style="font-size: 0.82rem; text-transform: uppercase;">Description</dt>
+          <p id="detail-description" style="margin: 0.25rem 0 0;"></p>
+        </div>
+      </section>
+
+      <section id="history-card" class="card" hidden>
+        <h2 style="margin-top: 0; font-size: 1.1rem;">Review History</h2>
+        <p id="no-reviews" class="muted" hidden>No review decisions yet.</p>
+        <div id="reviews-table-wrap" class="table-wrap" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th>Decision</th>
+                <th>Reviewer ID</th>
+                <th>Comment</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody id="reviews-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="js/claim-detail.js"></script>
+</body>
+</html>

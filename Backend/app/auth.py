@@ -38,7 +38,7 @@ def _extract_bearer_token(authorization: Optional[str]) -> str:
 
 
 def _verify_token_and_get_user_id(token: str) -> tuple[str, Optional[str]]:
-    """Verify the Bearer token via Supabase JWT secret or Supabase Auth get_user."""
+    """Verify locally first, then let Supabase validate tokens using other active keys."""
     settings = get_settings()
     if settings.supabase_jwt_secret:
         try:
@@ -50,10 +50,11 @@ def _verify_token_and_get_user_id(token: str) -> tuple[str, Optional[str]]:
             )
             sub = payload.get("sub")
             if not sub:
-                raise AppError(401, "unauthorized", "Invalid session token")
+                raise jwt.InvalidTokenError("Session token has no subject")
             return str(sub), payload.get("email")
-        except jwt.PyJWTError as exc:
-            raise AppError(401, "unauthorized", "Invalid or expired session token") from exc
+        except jwt.PyJWTError:
+            # Let Supabase validate tokens signed with a different active key.
+            pass
 
     try:
         client = get_supabase_client()
