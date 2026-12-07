@@ -224,6 +224,108 @@ class ClaimsIntegrationTests(unittest.TestCase):
         self.assertEqual(res.json()["error"]["field"], "amount")
         self.assertEqual(len(self.repo.claims), before)
 
+    def test_boundary_amounts_and_precision_validation(self) -> None:
+        # Minimum valid positive amount (0.01)
+        ok_min = self.client.post(
+            "/api/claims",
+            json={
+                "trip_id": TRIP_PRIYA_1,
+                "category": "Meals",
+                "amount": 0.01,
+                "expense_date": "2026-11-25",
+                "description": "Minimum boundary",
+            },
+        )
+        self.assertEqual(ok_min.status_code, 201)
+
+        before = len(self.repo.claims)
+        # Zero amount rejected
+        bad_zero = self.client.post(
+            "/api/claims",
+            json={
+                "trip_id": TRIP_PRIYA_1,
+                "category": "Meals",
+                "amount": 0,
+                "expense_date": "2026-11-25",
+                "description": "Zero amount",
+            },
+        )
+        self.assertEqual(bad_zero.status_code, 400)
+        self.assertEqual(bad_zero.json()["error"]["field"], "amount")
+
+        # > 2 decimal places rejected
+        bad_decimals = self.client.post(
+            "/api/claims",
+            json={
+                "trip_id": TRIP_PRIYA_1,
+                "category": "Meals",
+                "amount": 12.345,
+                "expense_date": "2026-11-25",
+                "description": "Too many decimals",
+            },
+        )
+        self.assertEqual(bad_decimals.status_code, 400)
+        self.assertEqual(bad_decimals.json()["error"]["field"], "amount")
+        self.assertEqual(len(self.repo.claims), before)
+
+    def test_blank_description_and_unsafe_receipt_path_rejected(self) -> None:
+        before = len(self.repo.claims)
+        blank_desc = self.client.post(
+            "/api/claims",
+            json={
+                "trip_id": TRIP_PRIYA_1,
+                "category": "Meals",
+                "amount": 100.00,
+                "expense_date": "2026-11-25",
+                "description": "   ",
+            },
+        )
+        self.assertEqual(blank_desc.status_code, 400)
+        self.assertEqual(blank_desc.json()["error"]["field"], "description")
+
+        unsafe_path = self.client.post(
+            "/api/claims",
+            json={
+                "trip_id": TRIP_PRIYA_1,
+                "category": "Meals",
+                "amount": 100.00,
+                "expense_date": "2026-11-25",
+                "description": "Valid text",
+                "receipt_path": "../etc/passwd",
+            },
+        )
+        self.assertEqual(unsafe_path.status_code, 400)
+        self.assertEqual(unsafe_path.json()["error"]["field"], "receipt_path")
+        self.assertEqual(len(self.repo.claims), before)
+
+    def test_unknown_category_and_empty_patch_rejected(self) -> None:
+        before = len(self.repo.claims)
+        bad_cat = self.client.post(
+            "/api/claims",
+            json={
+                "trip_id": TRIP_PRIYA_1,
+                "category": "Entertainment",
+                "amount": 200.00,
+                "expense_date": "2026-11-25",
+                "description": "No policy",
+            },
+        )
+        self.assertEqual(bad_cat.status_code, 400)
+        self.assertEqual(bad_cat.json()["error"]["field"], "category")
+        self.assertEqual(len(self.repo.claims), before)
+
+        empty_patch = self.client.patch(f"/api/claims/{CLAIM_C101}", json={})
+        self.assertEqual(empty_patch.status_code, 400)
+        self.assertEqual(self.repo.get_claim_by_id(CLAIM_C101)["amount"], 1500.00)
+
+    def test_protected_status_field_rejected_with_403(self) -> None:
+        res = self.client.patch(
+            f"/api/claims/{CLAIM_C101}",
+            json={"status": "Approved"},
+        )
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(self.repo.get_claim_by_id(CLAIM_C101)["status"], "Submitted")
+
     def test_unknown_claim_returns_404(self) -> None:
         res = self.client.get(f"/api/claims/{UNKNOWN_UUID}")
         self.assertEqual(res.status_code, 404)

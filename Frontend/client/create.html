@@ -16,48 +16,53 @@
     </header>
 
     <main class="card">
-      <div id="form-banner" class="banner" hidden role="alert"></div>
+      <div id="error-summary" class="banner banner-error" hidden role="alert" aria-live="assertive" tabindex="-1">
+        <strong id="error-summary-title">Please fix the following before continuing:</strong>
+        <ul id="error-summary-list" style="margin: 0.4rem 0 0 1.2rem; padding: 0;"></ul>
+      </div>
+
+      <div id="form-banner" class="banner" hidden role="status" aria-live="polite"></div>
       <div id="form-loading" class="muted" hidden>Loading claim form...</div>
 
       <form id="claim-form" novalidate>
         <div class="field">
           <label for="trip_id">Trip</label>
-          <select id="trip_id" name="trip_id" required aria-describedby="error-trip_id">
+          <select id="trip_id" name="trip_id" required aria-required="true" aria-describedby="error-trip_id">
             <option value="">Select a trip...</option>
           </select>
-          <div id="error-trip_id" class="field-error" role="alert"></div>
+          <div id="error-trip_id" class="field-error" aria-live="polite"></div>
         </div>
 
         <div class="field">
           <label for="category">Category</label>
-          <select id="category" name="category" required aria-describedby="error-category">
+          <select id="category" name="category" required aria-required="true" aria-describedby="error-category">
             <option value="">Select a category...</option>
           </select>
-          <div id="error-category" class="field-error" role="alert"></div>
+          <div id="error-category" class="field-error" aria-live="polite"></div>
         </div>
 
         <div class="field">
           <label for="amount">Amount (Rs)</label>
-          <input id="amount" name="amount" type="text" inputmode="decimal" placeholder="1200.00" required aria-describedby="error-amount" />
-          <div id="error-amount" class="field-error" role="alert"></div>
+          <input id="amount" name="amount" type="text" inputmode="decimal" placeholder="1200.00" required aria-required="true" aria-describedby="error-amount" />
+          <div id="error-amount" class="field-error" aria-live="polite"></div>
         </div>
 
         <div class="field">
           <label for="expense_date">Expense Date</label>
-          <input id="expense_date" name="expense_date" type="date" required aria-describedby="error-expense_date" />
-          <div id="error-expense_date" class="field-error" role="alert"></div>
+          <input id="expense_date" name="expense_date" type="date" required aria-required="true" aria-describedby="error-expense_date" />
+          <div id="error-expense_date" class="field-error" aria-live="polite"></div>
         </div>
 
         <div class="field">
           <label for="description">Description</label>
-          <textarea id="description" name="description" rows="3" placeholder="Team lunch during client visit" required aria-describedby="error-description"></textarea>
-          <div id="error-description" class="field-error" role="alert"></div>
+          <textarea id="description" name="description" rows="3" maxlength="500" placeholder="Team lunch during client visit" required aria-required="true" aria-describedby="error-description"></textarea>
+          <div id="error-description" class="field-error" aria-live="polite"></div>
         </div>
 
         <div class="field">
           <label for="receipt_path">Receipt Path (optional)</label>
           <input id="receipt_path" name="receipt_path" type="text" placeholder="receipts/c-new.jpg" aria-describedby="error-receipt_path" />
-          <div id="error-receipt_path" class="field-error" role="alert"></div>
+          <div id="error-receipt_path" class="field-error" aria-live="polite"></div>
         </div>
 
         <div class="actions-row">

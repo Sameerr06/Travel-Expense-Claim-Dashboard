@@ -1,9 +1,9 @@
 """Pure validation and authorization rules for claims."""
 
 from typing import Any
-from uuid import UUID
 
 from ..errors import AppError
+from ..validation import parse_uuid
 
 FORBIDDEN_CLIENT_FIELDS = ("employee_id", "status")
 ALLOWED_STATUSES = ("Submitted", "Approved", "Rejected")
@@ -11,15 +11,7 @@ ALLOWED_STATUSES = ("Submitted", "Approved", "Rejected")
 
 def validate_uuid(value: str, field_name: str = "id") -> str:
     """Ensure a string is a valid UUID and return its normalized form."""
-    try:
-        return str(UUID(value))
-    except (ValueError, TypeError) as exc:
-        raise AppError(
-            status_code=400,
-            code="validation_error",
-            message=f"Invalid {field_name} format",
-            field=field_name,
-        ) from exc
+    return parse_uuid(value, field_name)
 
 
 def reject_forbidden_fields(raw_payload: dict[str, Any]) -> None:

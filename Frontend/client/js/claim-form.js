@@ -11,6 +11,8 @@ const params = new URLSearchParams(window.location.search);
 const editClaimId = params.get("id");
 
 const pageTitle = document.getElementById("page-title");
+const errorSummary = document.getElementById("error-summary");
+const errorSummaryList = document.getElementById("error-summary-list");
 const formBanner = document.getElementById("form-banner");
 const formLoading = document.getElementById("form-loading");
 const claimForm = document.getElementById("claim-form");
@@ -26,9 +28,18 @@ const fields = {
   receipt_path: document.getElementById("receipt_path"),
 };
 
+const fieldLabels = {
+  trip_id: "Trip",
+  category: "Category",
+  amount: "Amount",
+  expense_date: "Expense Date",
+  description: "Description",
+  receipt_path: "Receipt Path",
+};
+
 let isSubmitting = false;
 
-function showBanner(message, type = "error") {
+function showBanner(message, type = "info") {
   formBanner.textContent = message;
   formBanner.className = `banner banner-${type}`;
   formBanner.hidden = false;
@@ -38,55 +49,88 @@ function hideBanner() {
   formBanner.hidden = true;
 }
 
-function clearFieldErrors() {
+function clearErrors() {
+  errorSummary.hidden = true;
+  errorSummaryList.innerHTML = "";
   for (const [name, input] of Object.entries(fields)) {
     input.classList.remove("input-invalid");
+    input.removeAttribute("aria-invalid");
     const errEl = document.getElementById(`error-${name}`);
     if (errEl) errEl.textContent = "";
   }
 }
 
+function showErrorSummary(items) {
+  errorSummaryList.innerHTML = "";
+  for (const { fieldName, message } of items) {
+    const li = document.createElement("li");
+    if (fieldName && fields[fieldName]) {
+      const link = document.createElement("a");
+      link.href = `#${fieldName}`;
+      link.textContent = `${fieldLabels[fieldName] || fieldName}: ${message}`;
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
+        fields[fieldName].focus();
+      });
+      li.appendChild(link);
+    } else {
+      li.textContent = message;
+    }
+    errorSummaryList.appendChild(li);
+  }
+  errorSummary.hidden = false;
+}
+
 function setFieldError(fieldName, message) {
   const input = fields[fieldName];
   const errEl = document.getElementById(`error-${fieldName}`);
-  if (input) input.classList.add("input-invalid");
+  if (input) {
+    input.classList.add("input-invalid");
+    input.setAttribute("aria-invalid", "true");
+  }
   if (errEl) errEl.textContent = message;
 }
 
 function validateClientSide() {
-  clearFieldErrors();
-  let firstInvalid = null;
+  clearErrors();
+  const errors = [];
 
   if (!fields.trip_id.value.trim()) {
-    setFieldError("trip_id", "Please select a trip.");
-    firstInvalid = firstInvalid || fields.trip_id;
+    errors.push({ fieldName: "trip_id", message: "Please select a trip." });
   }
   if (!fields.category.value.trim()) {
-    setFieldError("category", "Please select a category.");
-    firstInvalid = firstInvalid || fields.category;
+    errors.push({ fieldName: "category", message: "Please select a category." });
   }
 
   const rawAmount = fields.amount.value.trim();
   const parsedAmount = Number(rawAmount);
   if (!rawAmount || Number.isNaN(parsedAmount)) {
-    setFieldError("amount", "Amount must be a number.");
-    firstInvalid = firstInvalid || fields.amount;
+    errors.push({ fieldName: "amount", message: "Amount must be a number." });
   } else if (parsedAmount <= 0) {
-    setFieldError("amount", "Amount must be greater than 0.");
-    firstInvalid = firstInvalid || fields.amount;
+    errors.push({ fieldName: "amount", message: "Amount must be greater than 0." });
   }
 
   if (!fields.expense_date.value.trim()) {
-    setFieldError("expense_date", "Expense date is required.");
-    firstInvalid = firstInvalid || fields.expense_date;
+    errors.push({ fieldName: "expense_date", message: "Expense date is required." });
   }
   if (!fields.description.value.trim()) {
-    setFieldError("description", "Description is required.");
-    firstInvalid = firstInvalid || fields.description;
+    errors.push({ fieldName: "description", message: "Description is required." });
   }
 
-  if (firstInvalid) {
-    firstInvalid.focus();
+  const receipt = fields.receipt_path.value.trim().replaceAll("\\", "/");
+  if (receipt && (receipt.startsWith("/") || receipt.split("/").includes(".."))) {
+    errors.push({
+      fieldName: "receipt_path",
+      message: "Use a relative receipt path without '..'.",
+    });
+  }
+
+  if (errors.length > 0) {
+    for (const err of errors) {
+      setFieldError(err.fieldName, err.message);
+    }
+    showErrorSummary(errors);
+    fields[errors[0].fieldName].focus();
     return false;
   }
   return true;
@@ -138,7 +182,9 @@ async function initForm() {
       fields.receipt_path.value = existing.receipt_path || "";
 
       if (existing.status !== "Submitted") {
-        showBanner("Only Submitted claims can be edited.", "error");
+        showErrorSummary([
+          { fieldName: null, message: "Only Submitted claims can be edited." },
+        ]);
         submitBtn.disabled = true;
       }
     }
@@ -148,7 +194,9 @@ async function initForm() {
   } catch (err) {
     formLoading.hidden = true;
     claimForm.hidden = false;
-    showBanner(err.message || "Could not load form data.", "error");
+    showErrorSummary([
+      { fieldName: null, message: err.message || "Could not load form data." },
+    ]);
   }
 }
 
@@ -177,13 +225,21 @@ claimForm.addEventListener("submit", async (e) => {
       ? await updateClaim(editClaimId, payload)
       : await createClaim(payload);
 
+    showBanner("Claim saved! Opening detail view...", "success");
     window.location.href = `detail.html?id=${encodeURIComponent(saved.id)}`;
   } catch (err) {
     if (err.field && fields[err.field]) {
       setFieldError(err.field, err.message);
+      showErrorSummary([{ fieldName: err.field, message: err.message }]);
       fields[err.field].focus();
     } else {
-      showBanner(err.message || "Save failed. Your draft has been kept — please retry.", "error");
+      showErrorSummary([
+        {
+          fieldName: null,
+          message: err.message || "Save failed. Your draft has been kept — please retry.",
+        },
+      ]);
+      errorSummary.focus();
     }
   } finally {
     isSubmitting = false;

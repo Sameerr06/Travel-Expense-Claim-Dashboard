@@ -6,6 +6,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from .validation import (
+    MAX_DESCRIPTION_LENGTH,
+    normalize_receipt_path,
+    normalize_required_text,
+    validate_amount,
+)
+
 ClaimStatus = Literal["Submitted", "Approved", "Rejected"]
 
 
@@ -16,16 +23,28 @@ class ClaimCreate(BaseModel):
     category: str = Field(..., min_length=1)
     amount: float = Field(..., gt=0)
     expense_date: date
-    description: str = Field(..., min_length=1)
+    description: str = Field(..., min_length=1, max_length=MAX_DESCRIPTION_LENGTH)
     receipt_path: Optional[str] = None
 
-    @field_validator("category", "description")
+    @field_validator("category")
     @classmethod
-    def strip_non_empty(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("Must not be blank")
-        return cleaned
+    def check_category(cls, value: str) -> str:
+        return normalize_required_text(value)
+
+    @field_validator("description")
+    @classmethod
+    def check_description(cls, value: str) -> str:
+        return normalize_required_text(value, max_length=MAX_DESCRIPTION_LENGTH)
+
+    @field_validator("amount")
+    @classmethod
+    def check_amount(cls, value: float) -> float:
+        return validate_amount(value)
+
+    @field_validator("receipt_path")
+    @classmethod
+    def check_receipt_path(cls, value: Optional[str]) -> Optional[str]:
+        return normalize_receipt_path(value)
 
 
 class ClaimUpdate(BaseModel):
@@ -35,18 +54,32 @@ class ClaimUpdate(BaseModel):
     category: Optional[str] = Field(default=None, min_length=1)
     amount: Optional[float] = Field(default=None, gt=0)
     expense_date: Optional[date] = None
-    description: Optional[str] = Field(default=None, min_length=1)
+    description: Optional[str] = Field(
+        default=None, min_length=1, max_length=MAX_DESCRIPTION_LENGTH
+    )
     receipt_path: Optional[str] = None
 
-    @field_validator("category", "description")
+    @field_validator("category")
     @classmethod
-    def strip_optional_non_empty(cls, value: Optional[str]) -> Optional[str]:
+    def check_optional_category(cls, value: Optional[str]) -> Optional[str]:
+        return None if value is None else normalize_required_text(value)
+
+    @field_validator("description")
+    @classmethod
+    def check_optional_description(cls, value: Optional[str]) -> Optional[str]:
         if value is None:
             return None
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("Must not be blank")
-        return cleaned
+        return normalize_required_text(value, max_length=MAX_DESCRIPTION_LENGTH)
+
+    @field_validator("amount")
+    @classmethod
+    def check_optional_amount(cls, value: Optional[float]) -> Optional[float]:
+        return None if value is None else validate_amount(value)
+
+    @field_validator("receipt_path")
+    @classmethod
+    def check_optional_receipt_path(cls, value: Optional[str]) -> Optional[str]:
+        return normalize_receipt_path(value)
 
 
 class ReviewHistoryItem(BaseModel):
