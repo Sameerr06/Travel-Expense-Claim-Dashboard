@@ -24,6 +24,7 @@ from app.auth import (  # noqa: E402
 )
 from app.main import app  # noqa: E402
 from app.routers.claims import get_claims_repo  # noqa: E402
+from app.errors import AppError  # noqa: E402
 
 PRIYA_ID = "11111111-1111-4111-8111-111111111111"
 ARJUN_ID = "22222222-2222-4222-8222-222222222222"
@@ -150,6 +151,87 @@ class InMemoryClaimsRepo:
                 c.update(updates)
                 return copy.deepcopy(c)
         raise KeyError(claim_id)
+
+    def review_claim_atomic(
+        self,
+        claim_id: str,
+        reviewer_id: str,
+        decision: str,
+        comment: Optional[str] = None,
+    ) -> dict[str, Any]:
+        reviewer_profile = {
+            PRIYA_ID: "employee",
+            ARJUN_ID: "finance_reviewer",
+            MEENA_ID: "finance_reviewer",
+        }.get(reviewer_id)
+        if reviewer_profile != "finance_reviewer":
+            raise AppError(403, "forbidden", "Only finance reviewers can review claims")
+
+        claim = next((c for c in self.claims if c["id"] == claim_id), None)
+        if not claim:
+            raise AppError(404, "not_found", "Claim not found", field="id")
+        if str(claim["employee_id"]) == str(reviewer_id):
+            raise AppError(
+                403,
+                "self_approval_forbidden",
+                "You cannot approve your own claim",
+            )
+        if claim["status"] != "Submitted":
+            raise AppError(
+                409,
+                "conflict",
+                "Claim has already been decided",
+                field="status",
+            )
+
+        clean_comment = comment.strip() if comment else None
+        if decision == "Rejected" and not clean_comment:
+            raise AppError(
+                400,
+                "validation_error",
+                "Comment is required when rejecting a claim",
+                field="comment",
+            )
+        if decision == "Approved":
+            if not (claim.get("receipt_path") or "").strip():
+                raise AppError(
+                    409,
+                    "receipt_required",
+                    "Receipt required",
+                    field="receipt_path",
+                )
+            policy = self.get_policy_by_category(claim["category"])
+            if not policy:
+                raise AppError(
+                    409,
+                    "policy_missing",
+                    "Expense category does not have an active policy",
+                    field="category",
+                )
+            if float(claim["amount"]) > float(policy["limit_amount"]):
+                raise AppError(
+                    409,
+                    "limit_exceeded",
+                    f"Amount exceeds the {claim['category']} limit",
+                    field="amount",
+                )
+
+        previous_status = claim["status"]
+        claim["status"] = decision
+        claim["updated_at"] = datetime.now(timezone.utc).isoformat()
+        review = {
+            "id": str(uuid4()),
+            "claim_id": claim_id,
+            "reviewer_id": reviewer_id,
+            "decision": decision,
+            "comment": clean_comment,
+            "previous_status": previous_status,
+            "new_status": decision,
+            "action": decision.lower(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        self.reviews.append(review)
+        return {"claim": copy.deepcopy(claim), "review": copy.deepcopy(review)}
 
 
 class ClaimsIntegrationTests(unittest.TestCase):
@@ -340,6 +422,108 @@ class ClaimsIntegrationTests(unittest.TestCase):
     def test_edit_approved_claim_returns_409(self) -> None:
         res = self.client.patch(f"/api/claims/{CLAIM_C105}", json={"amount": 100.00})
         self.assertEqual(res.status_code, 409)
+
+    def test_valid_review_updates_claim_and_appends_one_history_row(self) -> None:
+        self.active_user = AuthenticatedUser(
+            id=ARJUN_ID, role="finance_reviewer", email="arjun@example.com"
+        )
+        before_history = len(self.repo.get_claim_reviews(CLAIM_C101))
+        before_status = self.repo.get_claim_by_id(CLAIM_C101)["status"]
+
+        res = self.client.post(
+            f"/api/claims/{CLAIM_C101}/review",
+            json={"decision": "Approved", "comment": "Within policy"},
+        )
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(before_status, "Submitted")
+        self.assertEqual(self.repo.get_claim_by_id(CLAIM_C101)["status"], "Approved")
+        reviews = self.repo.get_claim_reviews(CLAIM_C101)
+        self.assertEqual(len(reviews), before_history + 1)
+        self.assertEqual(reviews[-1]["reviewer_id"], ARJUN_ID)
+        self.assertEqual(reviews[-1]["previous_status"], "Submitted")
+        self.assertEqual(reviews[-1]["new_status"], "Approved")
+
+    def test_wrong_role_repeated_and_missing_comment_leave_claim_and_history_unchanged(
+        self,
+    ) -> None:
+        before_claim = copy.deepcopy(self.repo.get_claim_by_id(CLAIM_C101))
+        before_history = copy.deepcopy(self.repo.get_claim_reviews(CLAIM_C101))
+
+        wrong_role = self.client.post(
+            f"/api/claims/{CLAIM_C101}/review",
+            json={"decision": "Approved"},
+        )
+        self.assertEqual(wrong_role.status_code, 403)
+
+        repeated = self.client.post(
+            f"/api/claims/{CLAIM_C105}/review",
+            json={"decision": "Approved"},
+        )
+        self.assertEqual(repeated.status_code, 403)
+
+        self.active_user = AuthenticatedUser(
+            id=ARJUN_ID, role="finance_reviewer", email="arjun@example.com"
+        )
+        repeated = self.client.post(
+            f"/api/claims/{CLAIM_C105}/review",
+            json={"decision": "Rejected", "comment": "Second decision"},
+        )
+        self.assertEqual(repeated.status_code, 409)
+
+        missing_comment = self.client.post(
+            f"/api/claims/{CLAIM_C101}/review",
+            json={"decision": "Rejected", "comment": "   "},
+        )
+        self.assertEqual(missing_comment.status_code, 400)
+
+        self.assertEqual(self.repo.get_claim_by_id(CLAIM_C101), before_claim)
+        self.assertEqual(
+            self.repo.get_claim_reviews(CLAIM_C101),
+            before_history,
+        )
+
+    def test_unmet_policy_precondition_has_no_partial_update(self) -> None:
+        self.active_user = AuthenticatedUser(
+            id=ARJUN_ID, role="finance_reviewer", email="arjun@example.com"
+        )
+        over_limit = copy.deepcopy(self.repo.claims[0])
+        over_limit["id"] = "55555555-5555-4555-8555-555555555104"
+        over_limit["amount"] = 1501.00
+        self.repo.claims.append(over_limit)
+        before_history = len(self.repo.get_claim_reviews(over_limit["id"]))
+
+        res = self.client.post(
+            f"/api/claims/{over_limit['id']}/review",
+            json={"decision": "Approved", "comment": "Check limit"},
+        )
+
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(
+            self.repo.get_claim_by_id(over_limit["id"])["status"],
+            "Submitted",
+        )
+        self.assertEqual(
+            len(self.repo.get_claim_reviews(over_limit["id"])),
+            before_history,
+        )
+
+    def test_second_competing_review_sends_409_and_adds_only_one_event(self) -> None:
+        self.active_user = AuthenticatedUser(
+            id=ARJUN_ID, role="finance_reviewer", email="arjun@example.com"
+        )
+        first = self.client.post(
+            f"/api/claims/{CLAIM_C101}/review",
+            json={"decision": "Approved", "comment": "First decision"},
+        )
+        second = self.client.post(
+            f"/api/claims/{CLAIM_C101}/review",
+            json={"decision": "Rejected", "comment": "Second decision"},
+        )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 409)
+        self.assertEqual(len(self.repo.get_claim_reviews(CLAIM_C101)), 1)
 
 
 class TokenVerificationTests(unittest.TestCase):

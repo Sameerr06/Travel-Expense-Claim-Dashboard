@@ -9,6 +9,12 @@ from .claims import get_claims_repo
 router = APIRouter(prefix="/api", tags=["lookup"])
 
 
+@router.get("/me")
+def get_me(user: AuthenticatedUser = Depends(get_current_user)):
+    """Return the verified caller's ID, role, and email."""
+    return {"id": user.id, "role": user.role, "email": user.email}
+
+
 @router.get("/trips")
 def list_my_trips(
     user: AuthenticatedUser = Depends(get_current_user),

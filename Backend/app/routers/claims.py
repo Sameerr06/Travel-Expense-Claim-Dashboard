@@ -6,9 +6,16 @@ from fastapi import APIRouter, Body, Depends, Query, Request, status
 
 from ..auth import AuthenticatedUser, get_current_user
 from ..data.claims_repo import ClaimsRepository
-from ..errors import AppError
-from ..schemas import ClaimCreate, ClaimDetailResponse, ClaimResponse, ClaimUpdate
+from ..schemas import (
+    ClaimCreate,
+    ClaimDetailResponse,
+    ClaimResponse,
+    ClaimReviewRequest,
+    ClaimReviewResult,
+    ClaimUpdate,
+)
 from ..services.claim_service import ClaimService
+from ..services.workflow_service import WorkflowService
 
 router = APIRouter(prefix="/api/claims", tags=["claims"])
 
@@ -23,6 +30,13 @@ def get_claim_service(
 ) -> ClaimService:
     """Dependency providing the ClaimService."""
     return ClaimService(repo)
+
+
+def get_workflow_service(
+    repo: ClaimsRepository = Depends(get_claims_repo),
+) -> WorkflowService:
+    """Dependency providing the WorkflowService."""
+    return WorkflowService(repo)
 
 
 async def _read_raw_json(request: Request) -> dict[str, Any]:
@@ -78,14 +92,14 @@ async def update_claim(
     return service.update_claim(user, claim_id, payload, raw_body)
 
 
-@router.post("/{claim_id}/review", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-def review_claim_planned(
+@router.post("/{claim_id}/review", response_model=ClaimReviewResult)
+async def review_claim(
     claim_id: str,
+    request: Request,
+    payload: ClaimReviewRequest = Body(...),
     user: AuthenticatedUser = Depends(get_current_user),
+    service: WorkflowService = Depends(get_workflow_service),
 ):
-    """Planned project action: reviewer approve/reject workflow (post-Week 2)."""
-    raise AppError(
-        status_code=501,
-        code="not_implemented",
-        message="Reviewer approve/reject workflow is planned for post-Week 2",
-    )
+    """Approve or reject a Submitted claim atomically with audit history."""
+    raw_body = await _read_raw_json(request)
+    return service.review_claim(user, claim_id, payload, raw_body)

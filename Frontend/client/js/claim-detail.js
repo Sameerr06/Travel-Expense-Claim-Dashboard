@@ -79,7 +79,10 @@ async function loadDetail() {
       reviewsTbody.innerHTML = "";
       for (const r of reviews) {
         const tr = document.createElement("tr");
+        const previousStatus = r.previous_status || "Submitted";
+        const newStatus = r.new_status || r.decision;
         tr.innerHTML = `
+          <td>${escapeHtml(previousStatus)} → ${escapeHtml(newStatus)}</td>
           <td><span class="badge badge-${escapeHtml(r.decision)}">${escapeHtml(r.decision)}</span></td>
           <td><code>${escapeHtml(r.reviewer_id)}</code></td>
           <td>${escapeHtml(r.comment || "-")}</td>

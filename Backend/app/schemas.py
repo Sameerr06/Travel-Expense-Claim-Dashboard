@@ -90,6 +90,9 @@ class ReviewHistoryItem(BaseModel):
     reviewer_id: UUID
     decision: Literal["Approved", "Rejected"]
     comment: Optional[str] = None
+    previous_status: Optional[ClaimStatus] = None
+    new_status: Optional[ClaimStatus] = None
+    action: Optional[str] = None
     created_at: datetime
 
 
@@ -113,6 +116,20 @@ class ClaimDetailResponse(ClaimResponse):
     """Single claim record including its review history."""
 
     reviews: list[ReviewHistoryItem] = Field(default_factory=list)
+
+
+class ClaimReviewRequest(BaseModel):
+    """Allowed payload for POST /api/claims/{id}/review."""
+
+    decision: Literal["Approved", "Rejected"]
+    comment: Optional[str] = Field(default=None, max_length=500)
+
+
+class ClaimReviewResult(BaseModel):
+    """Atomic result containing the updated claim and newly appended review event."""
+
+    claim: ClaimResponse
+    review: ReviewHistoryItem
 
 
 class ErrorDetail(BaseModel):

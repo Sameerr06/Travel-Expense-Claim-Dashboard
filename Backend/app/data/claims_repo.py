@@ -145,3 +145,45 @@ class ClaimsRepository:
                 field="id",
             )
         return result.data[0]
+
+    def review_claim_atomic(
+        self,
+        claim_id: str,
+        reviewer_id: str,
+        decision: str,
+        comment: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Execute the atomic review_claim PostgreSQL RPC."""
+        try:
+            result = self.client.rpc(
+                "review_claim",
+                {
+                    "p_claim_id": claim_id,
+                    "p_reviewer_id": reviewer_id,
+                    "p_decision": decision,
+                    "p_comment": comment,
+                },
+            ).execute()
+        except Exception as exc:
+            msg = str(exc)
+            if "SELF_APPROVAL:" in msg:
+                raise AppError(403, "self_approval_forbidden", "You cannot approve your own claim") from exc
+            if "FORBIDDEN_ROLE:" in msg:
+                raise AppError(403, "forbidden", "Only finance reviewers can review claims") from exc
+            if "NOT_FOUND:" in msg:
+                raise AppError(404, "not_found", "Claim not found", field="id") from exc
+            if "CONFLICT_STATE:" in msg:
+                raise AppError(409, "conflict", "Claim has already been decided", field="status") from exc
+            if "CONFLICT_RECEIPT:" in msg:
+                raise AppError(409, "receipt_required", "Receipt required", field="receipt_path") from exc
+            if "CONFLICT_LIMIT:" in msg:
+                detail = msg.split("CONFLICT_LIMIT:", 1)[1].strip().splitlines()[0]
+                raise AppError(409, "limit_exceeded", detail, field="amount") from exc
+            if "VALIDATION_ERROR:" in msg:
+                detail = msg.split("VALIDATION_ERROR:", 1)[1].strip().splitlines()[0]
+                raise AppError(400, "validation_error", detail) from exc
+            raise AppError(500, "database_error", "Atomic review transition failed") from exc
+
+        if not result.data:
+            raise AppError(500, "database_error", "Atomic review transition returned no data")
+        return result.data
