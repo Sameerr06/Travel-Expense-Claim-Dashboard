@@ -1,0 +1,8 @@
+Case ID,Scenario,Record ID,Before State,Before History Count,Response,After State,After History Count,Result
+WT-01,Valid approve,C101,Submitted,0,200 OK,Approved,1,Pass
+WT-02,Wrong role,C101,Submitted,0,403 Forbidden,Submitted,0,Pass
+WT-03,Repeated decision,C105,Approved,1,409 Conflict,Approved,1,Pass
+WT-04,Missing rejection comment,C101,Submitted,0,400 Bad Request,Submitted,0,Pass
+WT-05,Missing/invalid policy precondition,C104,Submitted,0,409 Conflict,Submitted,0,Pass
+WT-06,Self review,C102,Submitted,0,403 Forbidden,Submitted,0,Pass
+WT-07,Competing review,C101,Submitted,0,200 OK then 409 Conflict,Approved,1,Pass
