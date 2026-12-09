@@ -1,9 +1,0 @@
-Case ID,Scenario,Current State,Actor Role,Action,Expected HTTP,Database Effect
-W-01,Valid approve,Submitted,finance_reviewer,Approve,200,Approved + one history row
-W-02,Valid reject,Submitted,finance_reviewer,Reject,200,Rejected + one history row
-W-03,Missing receipt,Submitted,finance_reviewer,Approve,409,Unchanged
-W-04,Amount over limit,Submitted,finance_reviewer,Approve,409,Unchanged
-W-05,Self review,Submitted,finance_reviewer,Approve/Reject,403,Unchanged
-W-06,Wrong role,Submitted,employee,Approve/Reject,403,Unchanged
-W-07,Repeated decision,Approved/Rejected,finance_reviewer,Approve/Reject,409,Unchanged
-W-08,Missing reject comment,Submitted,finance_reviewer,Reject,400,Unchanged
