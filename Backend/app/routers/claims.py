@@ -2,6 +2,9 @@
 
 from typing import Any, Optional
 
+from datetime import date
+from typing import Literal
+
 from fastapi import APIRouter, Body, Depends, Query, Request, status
 
 from ..auth import AuthenticatedUser, get_current_user
@@ -9,6 +12,7 @@ from ..data.claims_repo import ClaimsRepository
 from ..schemas import (
     ClaimCreate,
     ClaimDetailResponse,
+    ClaimPage,
     ClaimResponse,
     ClaimReviewRequest,
     ClaimReviewResult,
@@ -47,14 +51,33 @@ async def _read_raw_json(request: Request) -> dict[str, Any]:
         return {}
 
 
-@router.get("", response_model=list[ClaimResponse])
+@router.get("", response_model=ClaimPage)
 def list_claims(
     status_filter: Optional[str] = Query(default=None, alias="status"),
+    search: Optional[str] = Query(default=None, min_length=0, max_length=100),
+    category: Optional[str] = Query(default=None, max_length=50),
+    date_from: Optional[date] = Query(default=None),
+    date_to: Optional[date] = Query(default=None),
+    sort: Literal["created_at", "expense_date", "amount", "category", "id"] = "created_at",
+    direction: Literal["asc", "desc"] = "desc",
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=50),
     user: AuthenticatedUser = Depends(get_current_user),
     service: ClaimService = Depends(get_claim_service),
 ):
-    """List claims for the signed-in employee or all claims for a reviewer."""
-    return service.list_claims(user, status_filter=status_filter)
+    """List claims with server-side search, filters, sorting, and pagination."""
+    return service.list_claims(
+        user,
+        status_filter=status_filter,
+        search=search,
+        category=category,
+        date_from=date_from,
+        date_to=date_to,
+        sort=sort,
+        direction=direction,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.get("/{claim_id}", response_model=ClaimDetailResponse)

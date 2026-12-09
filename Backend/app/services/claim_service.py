@@ -1,6 +1,6 @@
 """Business orchestration for listing, reading, creating, and editing claims."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Optional
 
 from ..auth import AuthenticatedUser
@@ -25,9 +25,19 @@ class ClaimService:
         self.repo = repo
 
     def list_claims(
-        self, user: AuthenticatedUser, status_filter: Optional[str] = None
-    ) -> list[dict[str, Any]]:
-        """List claims visible to the authenticated user."""
+        self,
+        user: AuthenticatedUser,
+        status_filter: Optional[str] = None,
+        search: Optional[str] = None,
+        category: Optional[str] = None,
+        date_from: Optional[date] = None,
+        date_to: Optional[date] = None,
+        sort: str = "created_at",
+        direction: str = "desc",
+        page: int = 1,
+        page_size: int = 10,
+    ) -> dict[str, Any]:
+        """List claims visible to the user with validated query behavior."""
         if status_filter is not None and status_filter not in ALLOWED_STATUSES:
             raise AppError(
                 status_code=400,
@@ -35,9 +45,74 @@ class ClaimService:
                 message=f"Status must be one of: {', '.join(ALLOWED_STATUSES)}",
                 field="status",
             )
+
+        clean_search = search.strip() if search else None
+        if clean_search == "":
+            clean_search = None
+        if clean_search is not None and len(clean_search) > 100:
+            raise AppError(
+                status_code=400,
+                code="validation_error",
+                message="Search must be at most 100 characters",
+                field="search",
+            )
+
+        clean_category = category.strip() if category else None
+        if clean_category:
+            policy = self.repo.get_policy_by_category(clean_category)
+            ensure_category_exists(policy)
+        else:
+            clean_category = None
+
+        if date_from is not None and date_to is not None and date_from > date_to:
+            raise AppError(
+                status_code=400,
+                code="validation_error",
+                message="date_from must be on or before date_to",
+                field="date_from",
+            )
+
+        if sort not in ("created_at", "expense_date", "amount", "category", "id"):
+            raise AppError(
+                status_code=400,
+                code="validation_error",
+                message="Sort must be one of: created_at, expense_date, amount, category, id",
+                field="sort",
+            )
+        if direction not in ("asc", "desc"):
+            raise AppError(
+                status_code=400,
+                code="validation_error",
+                message="Direction must be asc or desc",
+                field="direction",
+            )
+        if page < 1:
+            raise AppError(
+                status_code=400,
+                code="validation_error",
+                message="Page must be at least 1",
+                field="page",
+            )
+        if page_size < 1 or page_size > 50:
+            raise AppError(
+                status_code=400,
+                code="validation_error",
+                message="Page size must be between 1 and 50",
+                field="page_size",
+            )
+
         owner_filter = None if user.role == "finance_reviewer" else user.id
         return self.repo.list_claims(
-            employee_id=owner_filter, status_filter=status_filter
+            employee_id=owner_filter,
+            status_filter=status_filter,
+            search=clean_search,
+            category=clean_category,
+            date_from=date_from,
+            date_to=date_to,
+            sort=sort,
+            direction=direction,
+            page=page,
+            page_size=page_size,
         )
 
     def get_claim_detail(

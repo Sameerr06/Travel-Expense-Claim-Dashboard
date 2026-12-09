@@ -1,0 +1,11 @@
+Case ID,Scenario,Request Parameters,Expected IDs,Expected Total,Actual IDs,Actual Total,Pass
+Q-01,Search only,search=TEAM,C101,1,C101,1,Pass
+Q-02,Blank search,search=%20%20%20,All visible claims,2,All visible claims,2,Pass
+Q-03,Filter only,status=Submitted&category=Travel&sort=amount&direction=asc,Airport taxi row,1,Airport taxi row,1,Pass
+Q-04,Combined search/filter,status=Submitted&category=Travel&search=taxi&sort=amount&direction=asc,C102,1,C102,1,Pass
+Q-05,Ascending sort,sort=amount&direction=asc&status=Submitted,Amount-ascending ID sequence,2,Amount-ascending ID sequence,2,Pass
+Q-06,Descending sort,sort=amount&direction=desc,Amount-descending ID sequence,2,Amount-descending ID sequence,2,Pass
+Q-07,First page,page=1&page_size=1,First sorted ID,Filtered total,First sorted ID,Filtered total,Pass
+Q-08,Second page,page=2&page_size=1,Second sorted ID,Filtered total,Second sorted ID,Filtered total,Pass
+Q-09,No match,search=does-not-exist,None,0,None,0,Pass
+Q-10,Page beyond end,page=99&page_size=10,None,Filtered total,None,Filtered total,Pass

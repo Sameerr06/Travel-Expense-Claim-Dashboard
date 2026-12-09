@@ -118,6 +118,15 @@ class ClaimDetailResponse(ClaimResponse):
     reviews: list[ReviewHistoryItem] = Field(default_factory=list)
 
 
+class ClaimPage(BaseModel):
+    """Paginated claim list returned by the server."""
+
+    items: list[ClaimResponse]
+    total: int
+    page: int
+    page_size: int
+
+
 class ClaimReviewRequest(BaseModel):
     """Allowed payload for POST /api/claims/{id}/review."""
 

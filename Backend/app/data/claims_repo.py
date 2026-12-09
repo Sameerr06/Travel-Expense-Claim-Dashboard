@@ -1,5 +1,6 @@
 """Supabase repository for claims, trips, expense_policies, profiles, and claim_reviews."""
 
+from datetime import date
 from typing import Any, Optional
 
 from supabase import Client, create_client
@@ -43,15 +44,52 @@ class ClaimsRepository:
         self,
         employee_id: Optional[str] = None,
         status_filter: Optional[str] = None,
-    ) -> list[dict[str, Any]]:
-        """List claims, optionally filtered by owner and/or status."""
-        query = self.client.table("claims").select("*")
+        search: Optional[str] = None,
+        category: Optional[str] = None,
+        date_from: Optional[date] = None,
+        date_to: Optional[date] = None,
+        sort: str = "created_at",
+        direction: str = "desc",
+        page: int = 1,
+        page_size: int = 10,
+    ) -> dict[str, Any]:
+        """List visible claims with server-side search, filters, sorting, and range."""
+        query = self.client.table("claims").select("*", count="exact")
         if employee_id:
             query = query.eq("employee_id", employee_id)
         if status_filter:
             query = query.eq("status", status_filter)
-        result = query.order("created_at", desc=False).execute()
-        return result.data or []
+        if category:
+            query = query.eq("category", category)
+        if date_from:
+            query = query.gte("expense_date", date_from.isoformat())
+        if date_to:
+            query = query.lte("expense_date", date_to.isoformat())
+        if search:
+            safe_search = (
+                search.strip()
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+                .replace(",", " ")
+            )
+            query = query.or_(
+                f"category.ilike.%{safe_search}%,description.ilike.%{safe_search}%"
+            )
+
+        query = query.order(sort, desc=(direction == "desc"))
+        if sort != "id":
+            query = query.order("id", desc=(direction == "desc"))
+
+        start = (page - 1) * page_size
+        end = start + page_size - 1
+        result = query.range(start, end).execute()
+        return {
+            "items": result.data or [],
+            "total": result.count if result.count is not None else len(result.data or []),
+            "page": page,
+            "page_size": page_size,
+        }
 
     def get_claim_by_id(self, claim_id: str) -> Optional[dict[str, Any]]:
         """Fetch a single claim by UUID, or None if not found."""

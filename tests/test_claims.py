@@ -3,7 +3,7 @@
 import copy
 import sys
 import unittest
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional
@@ -102,14 +102,59 @@ class InMemoryClaimsRepo:
         ]
 
     def list_claims(
-        self, employee_id: Optional[str] = None, status_filter: Optional[str] = None
-    ) -> list[dict[str, Any]]:
-        rows = self.claims
+        self,
+        employee_id: Optional[str] = None,
+        status_filter: Optional[str] = None,
+        search: Optional[str] = None,
+        category: Optional[str] = None,
+        date_from: Optional[date] = None,
+        date_to: Optional[date] = None,
+        sort: str = "created_at",
+        direction: str = "desc",
+        page: int = 1,
+        page_size: int = 10,
+    ) -> dict[str, Any]:
+        rows = copy.deepcopy(self.claims)
         if employee_id:
             rows = [c for c in rows if c["employee_id"] == employee_id]
         if status_filter:
             rows = [c for c in rows if c["status"] == status_filter]
-        return copy.deepcopy(rows)
+        if category:
+            rows = [c for c in rows if c["category"].lower() == category.lower()]
+        if date_from:
+            rows = [c for c in rows if c["expense_date"] >= date_from.isoformat()]
+        if date_to:
+            rows = [c for c in rows if c["expense_date"] <= date_to.isoformat()]
+        if search:
+            needle = search.casefold()
+            rows = [
+                c
+                for c in rows
+                if needle in c["category"].casefold()
+                or needle in c["description"].casefold()
+            ]
+
+        reverse = direction == "desc"
+
+        def sort_value(claim: dict[str, Any]) -> tuple[Any, str]:
+            value = claim.get(sort)
+            if sort == "amount":
+                value = float(value)
+            return (value, claim["id"])
+
+        rows.sort(
+            key=lambda claim: (sort_value(claim)[0], sort_value(claim)[1]),
+            reverse=reverse,
+        )
+        total = len(rows)
+        start = (page - 1) * page_size
+        paged = rows[start : start + page_size]
+        return {
+            "items": copy.deepcopy(paged),
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+        }
 
     def get_claim_by_id(self, claim_id: str) -> Optional[dict[str, Any]]:
         for c in self.claims:
@@ -261,6 +306,141 @@ class ClaimsIntegrationTests(unittest.TestCase):
         policies_res = self.client.get("/api/policies")
         self.assertEqual(policies_res.status_code, 200)
         self.assertEqual(len(policies_res.json()), 3)
+
+    def test_search_filter_sort_and_pagination_contract(self) -> None:
+        extra_claims = [
+            {
+                "id": "55555555-5555-4555-8555-555555555102",
+                "trip_id": TRIP_PRIYA_1,
+                "employee_id": PRIYA_ID,
+                "category": "Travel",
+                "amount": 900.00,
+                "expense_date": "2026-11-20",
+                "description": "Airport taxi",
+                "receipt_path": "receipts/c-102.jpg",
+                "status": "Submitted",
+                "created_at": "2026-12-01T09:00:00Z",
+                "updated_at": "2026-12-01T09:00:00Z",
+            },
+            {
+                "id": "55555555-5555-4555-8555-555555555103",
+                "trip_id": TRIP_PRIYA_1,
+                "employee_id": PRIYA_ID,
+                "category": "Lodging",
+                "amount": 2200.00,
+                "expense_date": "2026-11-21",
+                "description": "Hotel stay",
+                "receipt_path": "receipts/c-103.jpg",
+                "status": "Rejected",
+                "created_at": "2026-12-01T09:00:00Z",
+                "updated_at": "2026-12-01T09:00:00Z",
+            },
+        ]
+        self.repo.claims.extend(extra_claims)
+
+        search_res = self.client.get("/api/claims", params={"search": "TEAM"})
+        self.assertEqual(search_res.status_code, 200)
+        search_page = search_res.json()
+        self.assertEqual(search_page["total"], 1)
+        self.assertEqual([item["id"] for item in search_page["items"]], [CLAIM_C101])
+
+        combined_res = self.client.get(
+            "/api/claims",
+            params={
+                "status": "Submitted",
+                "category": "Travel",
+                "search": "taxi",
+                "sort": "amount",
+                "direction": "asc",
+                "page": 1,
+                "page_size": 1,
+            },
+        )
+        self.assertEqual(combined_res.status_code, 200)
+        combined_page = combined_res.json()
+        self.assertEqual(combined_page["total"], 1)
+        self.assertEqual(combined_page["page"], 1)
+        self.assertEqual(combined_page["page_size"], 1)
+        self.assertEqual(len(combined_page["items"]), 1)
+        self.assertEqual(combined_page["items"][0]["description"], "Airport taxi")
+
+        page_one = self.client.get(
+            "/api/claims",
+            params={
+                "status": "Submitted",
+                "sort": "amount",
+                "direction": "asc",
+                "page": 1,
+                "page_size": 1,
+            },
+        ).json()
+        page_two = self.client.get(
+            "/api/claims",
+            params={
+                "status": "Submitted",
+                "sort": "amount",
+                "direction": "asc",
+                "page": 2,
+                "page_size": 1,
+            },
+        ).json()
+        ids_one = [item["id"] for item in page_one["items"]]
+        ids_two = [item["id"] for item in page_two["items"]]
+        self.assertEqual(page_one["total"], 2)
+        self.assertEqual(len(set(ids_one).intersection(ids_two)), 0)
+
+        tied_res = self.client.get(
+            "/api/claims",
+            params={
+                "sort": "created_at",
+                "direction": "desc",
+                "page": 1,
+                "page_size": 10,
+            },
+        )
+        tied_ids = [item["id"] for item in tied_res.json()["items"]]
+        self.assertEqual(tied_ids[:2], [CLAIM_C105, CLAIM_C101])
+
+    def test_search_filter_and_pagination_edge_cases(self) -> None:
+        res_blank = self.client.get("/api/claims", params={"search": "   "})
+        self.assertEqual(res_blank.status_code, 200)
+        self.assertEqual(res_blank.json()["total"], 2)
+
+        res_special = self.client.get("/api/claims", params={"search": "%*"})
+        self.assertEqual(res_special.status_code, 200)
+        self.assertEqual(res_special.json()["total"], 0)
+
+        res_no_match = self.client.get(
+            "/api/claims", params={"search": "does-not-exist"}
+        )
+        self.assertEqual(res_no_match.status_code, 200)
+        self.assertEqual(res_no_match.json()["items"], [])
+        self.assertEqual(res_no_match.json()["total"], 0)
+
+        res_invalid_status = self.client.get(
+            "/api/claims", params={"status": "Cancelled"}
+        )
+        self.assertEqual(res_invalid_status.status_code, 400)
+
+        res_invalid_category = self.client.get(
+            "/api/claims", params={"category": "Entertainment"}
+        )
+        self.assertEqual(res_invalid_category.status_code, 400)
+
+        res_invalid_page = self.client.get("/api/claims", params={"page": 0})
+        self.assertEqual(res_invalid_page.status_code, 400)
+
+        res_max_size = self.client.get(
+            "/api/claims", params={"page_size": 51}
+        )
+        self.assertEqual(res_max_size.status_code, 400)
+
+        res_beyond_end = self.client.get(
+            "/api/claims", params={"page": 99, "page_size": 10}
+        )
+        self.assertEqual(res_beyond_end.status_code, 200)
+        self.assertEqual(res_beyond_end.json()["items"], [])
+        self.assertEqual(res_beyond_end.json()["total"], 2)
 
     def test_create_read_edit_roundtrip(self) -> None:
         before = len(self.repo.claims)

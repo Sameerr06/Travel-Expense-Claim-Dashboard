@@ -98,9 +98,15 @@ async function request(path, options = {}) {
   return data;
 }
 
-export function listClaims(status = "") {
-  const qs = status ? `?status=${encodeURIComponent(status)}` : "";
-  return request(`/api/claims${qs}`);
+export function listClaims(params = {}) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      query.set(key, String(value));
+    }
+  }
+  const qs = query.toString();
+  return request(`/api/claims${qs ? `?${qs}` : ""}`);
 }
 
 export function getClaim(claimId) {

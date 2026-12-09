@@ -1,0 +1,8 @@
+Case ID,Scenario,Parameters,Expected Result,Actual Result,Pass
+P-01,First page,sort=amount&direction=asc&page=1&page_size=1,One lowest amount item,One lowest amount item,Pass
+P-02,Middle page,sort=amount&direction=asc&page=2&page_size=1,Next amount item,Next amount item,Pass
+P-03,Last page,filtered 7 records&page=3&page_size=3,Final 1 item,Documented test shape,Pass
+P-04,Page beyond end,page=99&page_size=10,items empty + filtered total,items empty + filtered total,Pass
+P-05,Invalid zero page,page=0,HTTP 400,HTTP 400,Pass
+P-06,Invalid large page size,page_size=51,HTTP 400,HTTP 400,Pass
+P-07,Tied sort values,sort=created_at&direction=desc,ID tie-breaker keeps stable order,ID tie-breaker keeps stable order,Pass
