@@ -19,6 +19,8 @@ Automated integration tests cover:
 
 - Search exact and partial values
 - Mixed-case search
+- Exact category and partial description search
+- Inclusive expense-date range and reversed-range rejection
 - Blank and special-character search
 - Combined status/category/search filters
 - Invalid status and category

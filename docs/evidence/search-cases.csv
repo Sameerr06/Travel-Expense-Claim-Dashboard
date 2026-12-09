@@ -1,7 +1,8 @@
 Case ID,Input,Expected IDs,Expected Count,Result
 S-01,blank,All visible claims,Visible total,Pass
-S-02,TEAM,C101,1,Pass
-S-03,team,C101,1,Pass
-S-04,description partial,C105,1,Pass
-S-05,does-not-exist,None,0,Pass
-S-06,%*,None,0,Pass
+S-02,Meals exact category,C101,1,Pass
+S-03,TEAM partial category/description,C101,1,Pass
+S-04,team mixed-case partial,C101,1,Pass
+S-05,team lunch partial description,C101,1,Pass
+S-06,does-not-exist,None,0,Pass
+S-07,%*,None,0,Pass

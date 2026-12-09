@@ -19,6 +19,8 @@ const logoutBtn = document.getElementById("logout-btn");
 const statusFilter = document.getElementById("status-filter");
 const searchInput = document.getElementById("search-input");
 const categoryFilter = document.getElementById("category-filter");
+const dateFromFilter = document.getElementById("date-from-filter");
+const dateToFilter = document.getElementById("date-to-filter");
 const sortSelect = document.getElementById("sort-select");
 const directionSelect = document.getElementById("direction-select");
 const pageSizeSelect = document.getElementById("page-size-select");
@@ -81,6 +83,8 @@ async function loadClaims() {
       search: searchInput.value.trim(),
       status: selectedStatus,
       category: categoryFilter.value,
+      date_from: dateFromFilter.value,
+      date_to: dateToFilter.value,
       sort: sortSelect.value,
       direction: directionSelect.value,
       page: currentPage,
@@ -100,7 +104,11 @@ async function loadClaims() {
 
     if (claims.length === 0) {
       const activeFilter =
-        selectedStatus || categoryFilter.value || searchInput.value.trim();
+        selectedStatus ||
+        categoryFilter.value ||
+        dateFromFilter.value ||
+        dateToFilter.value ||
+        searchInput.value.trim();
       emptyMessage.textContent = activeFilter
         ? "No claims match the active search and filters."
         : "No claims yet.";
@@ -145,6 +153,8 @@ function syncControlsFromUrl() {
   searchInput.value = params.get("search") || "";
   statusFilter.value = params.get("status") || "";
   categoryFilter.value = params.get("category") || "";
+  dateFromFilter.value = params.get("date_from") || "";
+  dateToFilter.value = params.get("date_to") || "";
   sortSelect.value = params.get("sort") || "created_at";
   directionSelect.value = params.get("direction") || "desc";
   pageSizeSelect.value = params.get("page_size") || "10";
@@ -160,6 +170,8 @@ function updateUrlAndLoad(resetPage = true) {
   if (searchInput.value.trim()) params.set("search", searchInput.value.trim());
   if (statusFilter.value) params.set("status", statusFilter.value);
   if (categoryFilter.value) params.set("category", categoryFilter.value);
+  if (dateFromFilter.value) params.set("date_from", dateFromFilter.value);
+  if (dateToFilter.value) params.set("date_to", dateToFilter.value);
   if (sortSelect.value !== "created_at") params.set("sort", sortSelect.value);
   if (directionSelect.value !== "desc") params.set("direction", directionSelect.value);
   if (currentPage !== 1) params.set("page", String(currentPage));
@@ -174,6 +186,8 @@ function clearAllFilters() {
   searchInput.value = "";
   statusFilter.value = "";
   categoryFilter.value = "";
+  dateFromFilter.value = "";
+  dateToFilter.value = "";
   sortSelect.value = "created_at";
   directionSelect.value = "desc";
   pageSizeSelect.value = "10";
@@ -220,6 +234,8 @@ logoutBtn.addEventListener("click", () => {
 
 statusFilter.addEventListener("change", () => updateUrlAndLoad(true));
 categoryFilter.addEventListener("change", () => updateUrlAndLoad(true));
+dateFromFilter.addEventListener("change", () => updateUrlAndLoad(true));
+dateToFilter.addEventListener("change", () => updateUrlAndLoad(true));
 sortSelect.addEventListener("change", () => updateUrlAndLoad(true));
 directionSelect.addEventListener("change", () => updateUrlAndLoad(true));
 pageSizeSelect.addEventListener("change", () => updateUrlAndLoad(true));

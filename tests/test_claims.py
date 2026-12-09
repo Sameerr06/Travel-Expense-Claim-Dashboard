@@ -401,10 +401,73 @@ class ClaimsIntegrationTests(unittest.TestCase):
         tied_ids = [item["id"] for item in tied_res.json()["items"]]
         self.assertEqual(tied_ids[:2], [CLAIM_C105, CLAIM_C101])
 
+    def test_seven_record_middle_and_last_pages(self) -> None:
+        for number in range(106, 113):
+            claim_id = f"55555555-5555-4555-8555-{number:012d}"
+            self.repo.claims.append(
+                {
+                    "id": claim_id,
+                    "trip_id": TRIP_PRIYA_1,
+                    "employee_id": PRIYA_ID,
+                    "category": "Meals",
+                    "amount": float(number),
+                    "expense_date": "2026-11-25",
+                    "description": f"Pagination claim {number}",
+                    "receipt_path": f"receipts/c-{number}.jpg",
+                    "status": "Submitted",
+                    "created_at": "2026-12-01T09:00:00Z",
+                    "updated_at": "2026-12-01T09:00:00Z",
+                }
+            )
+
+        first = self.client.get(
+            "/api/claims",
+            params={"sort": "amount", "direction": "asc", "page": 1, "page_size": 3},
+        ).json()
+        middle = self.client.get(
+            "/api/claims",
+            params={"sort": "amount", "direction": "asc", "page": 2, "page_size": 3},
+        ).json()
+        last = self.client.get(
+            "/api/claims",
+            params={"sort": "amount", "direction": "asc", "page": 3, "page_size": 3},
+        ).json()
+
+        self.assertEqual(first["total"], 9)
+        self.assertEqual(len(first["items"]), 3)
+        self.assertEqual(len(middle["items"]), 3)
+        self.assertEqual(len(last["items"]), 3)
+        first_ids = {item["id"] for item in first["items"]}
+        middle_ids = {item["id"] for item in middle["items"]}
+        last_ids = {item["id"] for item in last["items"]}
+        self.assertFalse(first_ids & middle_ids)
+        self.assertFalse(middle_ids & last_ids)
+        self.assertFalse(first_ids & last_ids)
+
     def test_search_filter_and_pagination_edge_cases(self) -> None:
         res_blank = self.client.get("/api/claims", params={"search": "   "})
         self.assertEqual(res_blank.status_code, 200)
         self.assertEqual(res_blank.json()["total"], 2)
+
+        res_exact_category = self.client.get(
+            "/api/claims", params={"search": "Meals"}
+        )
+        self.assertEqual(res_exact_category.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in res_exact_category.json()["items"]],
+            [CLAIM_C101],
+        )
+        self.assertEqual(res_exact_category.json()["total"], 1)
+
+        res_partial_description = self.client.get(
+            "/api/claims", params={"search": "team lunch"}
+        )
+        self.assertEqual(res_partial_description.status_code, 200)
+        self.assertEqual(res_partial_description.json()["total"], 1)
+        self.assertEqual(
+            res_partial_description.json()["items"][0]["id"],
+            CLAIM_C101,
+        )
 
         res_special = self.client.get("/api/claims", params={"search": "%*"})
         self.assertEqual(res_special.status_code, 200)
@@ -441,6 +504,23 @@ class ClaimsIntegrationTests(unittest.TestCase):
         self.assertEqual(res_beyond_end.status_code, 200)
         self.assertEqual(res_beyond_end.json()["items"], [])
         self.assertEqual(res_beyond_end.json()["total"], 2)
+
+        res_date_range = self.client.get(
+            "/api/claims",
+            params={"date_from": "2026-11-20", "date_to": "2026-11-25"},
+        )
+        self.assertEqual(res_date_range.status_code, 200)
+        self.assertEqual(res_date_range.json()["total"], 1)
+        self.assertEqual(
+            [item["id"] for item in res_date_range.json()["items"]],
+            [CLAIM_C101],
+        )
+
+        res_reverse_dates = self.client.get(
+            "/api/claims",
+            params={"date_from": "2026-11-25", "date_to": "2026-11-20"},
+        )
+        self.assertEqual(res_reverse_dates.status_code, 400)
 
     def test_create_read_edit_roundtrip(self) -> None:
         before = len(self.repo.claims)

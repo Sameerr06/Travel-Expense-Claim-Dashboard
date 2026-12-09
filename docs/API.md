@@ -39,3 +39,5 @@ Sorting always uses the allowlisted primary field followed by `id` as a determin
 
 Invalid status, category, date range, sort, direction, page, or page-size values return the standard
 Day 12 error envelope with HTTP `400`.
+
+Unknown query parameter names are ignored and do not alter SQL structure or active project filters.
