@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Body, Depends, Query, Request, status
 
 from ..auth import AuthenticatedUser, get_current_user
-from ..data.claims_repo import ClaimsRepository
+from ..data.claims_repo import ClaimsRepository, get_user_supabase_client
 from ..schemas import (
     ClaimCreate,
     ClaimDetailResponse,
@@ -24,9 +24,11 @@ from ..services.workflow_service import WorkflowService
 router = APIRouter(prefix="/api/claims", tags=["claims"])
 
 
-def get_claims_repo() -> ClaimsRepository:
-    """Dependency providing the Supabase claims repository."""
-    return ClaimsRepository()
+def get_claims_repo(
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> ClaimsRepository:
+    """Dependency providing a repository scoped to the verified caller's JWT."""
+    return ClaimsRepository(get_user_supabase_client(user.access_token))
 
 
 def get_claim_service(

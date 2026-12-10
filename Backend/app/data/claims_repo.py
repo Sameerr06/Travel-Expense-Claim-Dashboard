@@ -8,37 +8,30 @@ from supabase import Client, create_client
 from ..config import get_settings
 from ..errors import AppError
 
-_supabase_client: Optional[Client] = None
 
-
-def get_supabase_client() -> Client:
-    """Lazily create and return the Supabase client."""
-    global _supabase_client
-    if _supabase_client is not None:
-        return _supabase_client
-
+def get_user_supabase_client(access_token: str) -> Client:
+    """Create a Supabase client whose database requests run as the verified user."""
     settings = get_settings()
-    if not settings.supabase_url or not settings.supabase_service_role_key:
+    if not settings.supabase_url or not settings.supabase_anon_key:
         raise AppError(
             status_code=500,
             code="configuration_error",
-            message="Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in backend/.env",
+            message="Set SUPABASE_URL and SUPABASE_ANON_KEY in backend/.env",
         )
-    _supabase_client = create_client(
-        settings.supabase_url, settings.supabase_service_role_key
-    )
-    return _supabase_client
+    client = create_client(settings.supabase_url, settings.supabase_anon_key)
+    client.postgrest.auth(access_token)
+    return client
 
 
 class ClaimsRepository:
     """Repository wrapping all Supabase queries for the claims domain."""
 
-    def __init__(self, client: Optional[Client] = None) -> None:
+    def __init__(self, client: Client) -> None:
         self._client = client
 
     @property
     def client(self) -> Client:
-        return self._client or get_supabase_client()
+        return self._client
 
     def list_claims(
         self,
@@ -187,7 +180,6 @@ class ClaimsRepository:
     def review_claim_atomic(
         self,
         claim_id: str,
-        reviewer_id: str,
         decision: str,
         comment: Optional[str] = None,
     ) -> dict[str, Any]:
@@ -197,7 +189,6 @@ class ClaimsRepository:
                 "review_claim",
                 {
                     "p_claim_id": claim_id,
-                    "p_reviewer_id": reviewer_id,
                     "p_decision": decision,
                     "p_comment": comment,
                 },

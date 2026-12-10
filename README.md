@@ -6,8 +6,9 @@ Full-stack application connecting the browser client (`frontend/client/`) to the
 
 - `backend/` — FastAPI service (`app/main.py`, `auth.py`, `routers/claims.py`, `routers/meta.py`, `services/`, `rules/`, `data/`)
 - `frontend/client/` — Static browser client (`index.html`, `create.html`, `detail.html`, `styles.css`, `js/api.js`, `js/claims-list.js`, `js/claim-form.js`, `js/claim-detail.js`)
-- `tests/` — Automated integration tests (`tests/test_claims.py`)
-- `docs/evidence/` — Day 10 verification evidence (`screen-states.md`, `write-integration.md`, `week2-checkpoint.md`)
+- `supabase/migrations/` — Database migrations, including Day 14 RLS and Auth profile provisioning.
+- `tests/` — Automated backend auth tests and authorization evidence matrices.
+- `docs/` — Day 14 technical notes and manual RLS test instructions.
 
 ## 1. Start the FastAPI Backend
 
@@ -18,7 +19,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env
-# Fill in SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_JWT_SECRET, ALLOWED_ORIGIN=http://127.0.0.1:5500, API_PORT=3001
+# Fill in SUPABASE_URL and SUPABASE_ANON_KEY; set ALLOWED_ORIGIN if needed
 python -m uvicorn app.main:app --reload --port 3001
 ```
 
@@ -28,15 +29,15 @@ From `frontend/client/`:
 
 ```powershell
 Copy-Item config.example.js config.js
-# Fill in API_BASE_URL ("http://127.0.0.1:3001"), SUPABASE_URL, and SUPABASE_ANON_KEY
+# Fill in API_BASE_URL, SUPABASE_URL, and the public SUPABASE_ANON_KEY
 python -m http.server 5500
 ```
 
-Open `http://127.0.0.1:5500/index.html` in your browser and sign in with a practice account (e.g., `priya@example.com`).
+Open `http://127.0.0.1:5500/index.html` in your browser to create an employee account or sign in. Supabase email-confirmation settings determine whether a new user must confirm their email before signing in.
 
-## Provision the seeded practice account
+## Provision an existing practice account
 
-The database contains a seeded Priya profile (`11111111-1111-4111-8111-111111111111`), but the repository does not include an Auth user or a default password. Backend tests mock this identity; they do not provision it.
+The database may contain a seeded Priya profile (`11111111-1111-4111-8111-111111111111`), but the repository does not include an Auth user or a default password. New sign-ups receive the `employee` role through migration 0003. Existing practice users may need the separate one-time relinking instructions below.
 
 For a live test:
 
@@ -48,10 +49,16 @@ For a live test:
 
 The SQL script is one-time setup, not an application migration. Do not run it in a different project or more than once.
 
-## 3. Run Automated Tests
+## 3. Apply the database migrations and run tests
+
+For a new project, apply migrations in numerical order (`0002` before `0003`, then `0004`). The configured Supabase project has both `0003_day14_auth_rls.sql` and `0004_employee_only_claim_writes.sql` applied. Migration `0004` restricts claim inserts and edits to employee profiles. Do not apply `0002_review_claim_rpc.sql` after `0003`: it reinstates the older RPC that trusts a caller-supplied reviewer ID. Migration `0003` also adds the review-history columns if they are missing.
+
+The backend verifies tokens with Supabase Auth and uses each caller's JWT for data queries; it does not need a service-role key.
 
 From the project root (`Travel &Expense Review System/`):
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
+
+The test and evidence records under `tests/` and `docs/` include checks that still need to be run against the configured Supabase project with fictional accounts.

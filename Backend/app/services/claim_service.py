@@ -11,6 +11,7 @@ from ..rules.claim_rules import (
     ensure_can_edit_claim,
     ensure_can_read_claim,
     ensure_category_exists,
+    ensure_employee_can_write_claims,
     ensure_trip_owned_by_user,
     reject_forbidden_fields,
     validate_uuid,
@@ -132,6 +133,7 @@ class ClaimService:
         raw_body: dict[str, Any],
     ) -> dict[str, Any]:
         """Validate and persist a new Submitted claim owned by the caller."""
+        ensure_employee_can_write_claims(user.role)
         reject_forbidden_fields(raw_body)
 
         trip = self.repo.get_trip_by_id(str(payload.trip_id))
@@ -160,6 +162,7 @@ class ClaimService:
         raw_body: dict[str, Any],
     ) -> dict[str, Any]:
         """Edit allowed fields on an owner's Submitted claim."""
+        ensure_employee_can_write_claims(user.role)
         normalized_id = validate_uuid(claim_id, "id")
         reject_forbidden_fields(raw_body)
 

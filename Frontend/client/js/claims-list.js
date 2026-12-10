@@ -1,19 +1,32 @@
 import {
-  clearSession,
   getSession,
   listClaims,
   listMyTrips,
+  restoreSession,
+  signOut,
+  signUpWithPassword,
   signInWithPassword,
 } from "./api.js";
 
 const signedOutPanel = document.getElementById("signed-out-panel");
 const signedInPanel = document.getElementById("signed-in-panel");
+const loginPanel = document.getElementById("login-panel");
+const signupPanel = document.getElementById("signup-panel");
 const sessionEmail = document.getElementById("session-email");
 const loginForm = document.getElementById("login-form");
 const loginEmail = document.getElementById("login-email");
 const loginPassword = document.getElementById("login-password");
 const loginBtn = document.getElementById("login-btn");
 const loginError = document.getElementById("login-error");
+const signupForm = document.getElementById("signup-form");
+const signupName = document.getElementById("signup-name");
+const signupEmail = document.getElementById("signup-email");
+const signupPassword = document.getElementById("signup-password");
+const signupBtn = document.getElementById("signup-btn");
+const signupError = document.getElementById("signup-error");
+const signupMessage = document.getElementById("signup-message");
+const showSignupBtn = document.getElementById("show-signup-btn");
+const showLoginBtn = document.getElementById("show-login-btn");
 const logoutBtn = document.getElementById("logout-btn");
 
 const statusFilter = document.getElementById("status-filter");
@@ -64,13 +77,35 @@ function renderAuthState() {
   }
 }
 
+function showLogin() {
+  loginPanel.hidden = false;
+  signupPanel.hidden = true;
+  loginError.textContent = "";
+  signupError.textContent = "";
+}
+
+function showSignup() {
+  loginPanel.hidden = true;
+  signupPanel.hidden = false;
+  loginError.textContent = "";
+  signupError.textContent = "";
+}
+
 async function loadClaims() {
   hideBanner();
   tableWrap.hidden = true;
   emptyState.hidden = true;
   pagination.hidden = true;
 
-  const session = getSession();
+  let session;
+  try {
+    session = await restoreSession();
+  } catch (err) {
+    loadingState.hidden = true;
+    showBanner(err.message || "Could not restore the session.", "error");
+    return;
+  }
+  renderAuthState();
   if (!session?.access_token) {
     showBanner("Sign in with a practice account above to view your claims.", "info");
     return;
@@ -92,7 +127,7 @@ async function loadClaims() {
     };
     const [pageResult, trips] = await Promise.all([
       listClaims(params),
-      listMyTrips().catch(() => []),
+      listMyTrips(),
     ]);
     const claims = pageResult.items || [];
     currentTotal = pageResult.total || 0;
@@ -226,10 +261,49 @@ loginForm.addEventListener("submit", async (e) => {
   }
 });
 
-logoutBtn.addEventListener("click", () => {
-  clearSession();
+signupForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  signupError.textContent = "";
+  signupMessage.hidden = true;
+  const fullName = signupName.value.trim();
+  const email = signupEmail.value.trim();
+  const password = signupPassword.value;
+  if (!fullName || !email || password.length < 8) {
+    signupError.textContent = "Enter your name, a valid email, and a password of at least 8 characters.";
+    return;
+  }
+
+  signupBtn.disabled = true;
+  try {
+    const result = await signUpWithPassword(email, password, fullName);
+    signupPassword.value = "";
+    if (result.session) {
+      renderAuthState();
+      await loadClaims();
+    } else {
+      signupMessage.textContent = "Account created. Check your email to confirm the account, then sign in.";
+      signupMessage.hidden = false;
+      showLogin();
+      loginEmail.value = email;
+    }
+  } catch (err) {
+    signupError.textContent = err.message || "Account creation failed.";
+  } finally {
+    signupBtn.disabled = false;
+  }
+});
+
+showSignupBtn.addEventListener("click", showSignup);
+showLoginBtn.addEventListener("click", showLogin);
+
+logoutBtn.addEventListener("click", async () => {
+  try {
+    await signOut();
+  } catch (err) {
+    showBanner(err.message || "Signed out locally, but the server session could not be revoked.", "error");
+  }
   renderAuthState();
-  loadClaims();
+  await loadClaims();
 });
 
 statusFilter.addEventListener("change", () => updateUrlAndLoad(true));
@@ -265,5 +339,10 @@ nextPage.addEventListener("click", () => {
 });
 
 syncControlsFromUrl();
-renderAuthState();
-loadClaims();
+window.addEventListener("auth:session-expired", renderAuthState);
+restoreSession()
+  .catch((err) => showBanner(err.message || "Could not restore the session.", "error"))
+  .finally(() => {
+    renderAuthState();
+    loadClaims();
+  });

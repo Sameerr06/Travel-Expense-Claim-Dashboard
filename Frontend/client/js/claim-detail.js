@@ -1,4 +1,4 @@
-import { getClaim, getSession, listMyTrips } from "./api.js";
+import { getClaim, getSession, listMyTrips, restoreSession } from "./api.js";
 
 const params = new URLSearchParams(window.location.search);
 const claimId = params.get("id");
@@ -31,7 +31,13 @@ function showBanner(message, type = "error") {
 }
 
 async function loadDetail() {
-  const session = getSession();
+  let session;
+  try {
+    session = await restoreSession();
+  } catch (err) {
+    showBanner(err.message || "Could not restore the session.", "error");
+    return;
+  }
   if (!session?.access_token) {
     showBanner("Sign in on the Claims List page first to view claim details.", "info");
     return;

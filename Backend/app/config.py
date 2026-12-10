@@ -13,8 +13,7 @@ load_dotenv(BACKEND_DIR / ".env")
 @dataclass(frozen=True)
 class Settings:
     supabase_url: str
-    supabase_service_role_key: str
-    supabase_jwt_secret: str
+    supabase_anon_key: str
     allowed_origins: list[str]
     api_port: int
 
@@ -24,10 +23,7 @@ def get_settings() -> Settings:
     allowed_raw = os.getenv("ALLOWED_ORIGIN", "http://127.0.0.1:5500")
     return Settings(
         supabase_url=os.getenv("SUPABASE_URL", ""),
-        supabase_service_role_key=os.getenv(
-            "SUPABASE_SERVICE_ROLE_KEY", os.getenv("SUPABASE_KEY", "")
-        ),
-        supabase_jwt_secret=os.getenv("SUPABASE_JWT_SECRET", ""),
+        supabase_anon_key=os.getenv("SUPABASE_ANON_KEY", ""),
         allowed_origins=[o.strip() for o in allowed_raw.split(",") if o.strip()],
         api_port=int(os.getenv("API_PORT", "3001")),
     )

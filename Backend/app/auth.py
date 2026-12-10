@@ -1,13 +1,14 @@
 """Bearer token authentication and user identity resolution."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
-import jwt
+import httpx
 from fastapi import Depends, Header
+from supabase import Client
+from supabase_auth.errors import AuthApiError
 
-from .config import get_settings
-from .data.claims_repo import ClaimsRepository, get_supabase_client
+from .data.claims_repo import ClaimsRepository, get_user_supabase_client
 from .errors import AppError
 
 
@@ -18,6 +19,7 @@ class AuthenticatedUser:
     id: str
     role: str
     email: Optional[str] = None
+    access_token: str = field(repr=False, compare=False, default="")
 
 
 def _extract_bearer_token(authorization: Optional[str]) -> str:
@@ -37,48 +39,33 @@ def _extract_bearer_token(authorization: Optional[str]) -> str:
     return parts[1].strip()
 
 
-def _verify_token_and_get_user_id(token: str) -> tuple[str, Optional[str]]:
-    """Verify locally first, then let Supabase validate tokens using other active keys."""
-    settings = get_settings()
-    if settings.supabase_jwt_secret:
-        try:
-            payload = jwt.decode(
-                token,
-                settings.supabase_jwt_secret,
-                algorithms=["HS256"],
-                options={"verify_aud": False},
-            )
-            sub = payload.get("sub")
-            if not sub:
-                raise jwt.InvalidTokenError("Session token has no subject")
-            return str(sub), payload.get("email")
-        except jwt.PyJWTError:
-            # Let Supabase validate tokens signed with a different active key.
-            pass
-
+def _verify_token(token: str) -> tuple[Client, object]:
+    """Ask Supabase Auth to validate the token signature, expiry, and claims."""
     try:
-        client = get_supabase_client()
+        client = get_user_supabase_client(token)
         response = client.auth.get_user(token)
-    except AppError:
-        raise
-    except Exception as exc:
-        raise AppError(401, "unauthorized", "Invalid or expired session token") from exc
+    except AuthApiError as exc:
+        if exc.status in (400, 401, 403):
+            raise AppError(401, "unauthorized", "Invalid or expired session token") from exc
+        raise AppError(503, "auth_unavailable", "Supabase Auth is temporarily unavailable") from exc
+    except httpx.HTTPError as exc:
+        raise AppError(503, "auth_unavailable", "Supabase Auth is temporarily unavailable") from exc
 
     user = getattr(response, "user", None)
     if not user or not getattr(user, "id", None):
         raise AppError(401, "unauthorized", "Invalid or expired session token")
-    return str(user.id), getattr(user, "email", None)
+    return client, user
 
 
 def get_current_user(
     authorization: Optional[str] = Header(default=None),
 ) -> AuthenticatedUser:
-    """FastAPI dependency that resolves the verified user and their profile role."""
+    """Resolve identity and role from a Supabase-verified session and profile."""
     token = _extract_bearer_token(authorization)
-    user_id, email = _verify_token_and_get_user_id(token)
+    client, auth_user = _verify_token(token)
 
-    repo = ClaimsRepository()
-    profile = repo.get_profile_by_id(user_id)
+    repo = ClaimsRepository(client)
+    profile = repo.get_profile_by_id(str(auth_user.id))
     if not profile:
         raise AppError(
             status_code=403,
@@ -88,5 +75,6 @@ def get_current_user(
     return AuthenticatedUser(
         id=str(profile["id"]),
         role=str(profile["role"]),
-        email=profile.get("email") or email,
+        email=profile.get("email") or getattr(auth_user, "email", None),
+        access_token=token,
     )

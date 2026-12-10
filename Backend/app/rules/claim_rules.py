@@ -55,6 +55,16 @@ def ensure_category_exists(policy: dict[str, Any] | None) -> None:
         )
 
 
+def ensure_employee_can_write_claims(role: str) -> None:
+    """Only employee accounts can create or edit claims."""
+    if role != "employee":
+        raise AppError(
+            status_code=403,
+            code="forbidden",
+            message="Only employees can create or edit claims",
+        )
+
+
 def ensure_can_read_claim(
     claim: dict[str, Any] | None, user_id: str, role: str
 ) -> dict[str, Any]:

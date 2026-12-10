@@ -1,9 +1,9 @@
 import {
   createClaim,
   getClaim,
-  getSession,
   listMyTrips,
   listPolicies,
+  restoreSession,
   updateClaim,
 } from "./api.js";
 
@@ -137,7 +137,16 @@ function validateClientSide() {
 }
 
 async function initForm() {
-  const session = getSession();
+  let session;
+  try {
+    session = await restoreSession();
+  } catch (err) {
+    showErrorSummary([
+      { fieldName: null, message: err.message || "Could not restore the session." },
+    ]);
+    submitBtn.disabled = true;
+    return;
+  }
   if (!session?.access_token) {
     showBanner("Sign in on the Claims List page before creating or editing a claim.", "info");
     submitBtn.disabled = true;

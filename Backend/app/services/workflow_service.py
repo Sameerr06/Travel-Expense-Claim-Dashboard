@@ -116,7 +116,6 @@ class WorkflowService:
 
         return self.repo.review_claim_atomic(
             claim_id=normalized_id,
-            reviewer_id=user.id,
             decision=payload.decision,
             comment=clean_comment,
         )

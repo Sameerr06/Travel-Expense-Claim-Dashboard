@@ -18,18 +18,42 @@
 
     <section class="card" aria-label="Account session">
       <div id="signed-out-panel">
-        <form id="login-form" class="auth-bar" novalidate>
-          <div class="field">
-            <label for="login-email">Practice Email</label>
-            <input id="login-email" type="email" autocomplete="email" placeholder="priya@example.com" required />
-          </div>
-          <div class="field">
-            <label for="login-password">Password</label>
-            <input id="login-password" type="password" autocomplete="current-password" required />
-          </div>
-          <button type="submit" id="login-btn">Sign In</button>
-        </form>
-        <div id="login-error" class="field-error" role="alert"></div>
+        <div id="login-panel">
+          <form id="login-form" class="auth-bar" novalidate>
+            <div class="field">
+              <label for="login-email">Email</label>
+              <input id="login-email" type="email" autocomplete="email" required />
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <input id="login-password" type="password" autocomplete="current-password" required />
+            </div>
+            <button type="submit" id="login-btn">Sign In</button>
+            <button type="button" id="show-signup-btn" class="btn-secondary">Create Account</button>
+          </form>
+          <div id="login-error" class="field-error" role="alert"></div>
+        </div>
+
+        <div id="signup-panel" hidden>
+          <form id="signup-form" class="auth-bar" novalidate>
+            <div class="field">
+              <label for="signup-name">Full name</label>
+              <input id="signup-name" type="text" autocomplete="name" maxlength="120" required />
+            </div>
+            <div class="field">
+              <label for="signup-email">Email</label>
+              <input id="signup-email" type="email" autocomplete="email" required />
+            </div>
+            <div class="field">
+              <label for="signup-password">Password</label>
+              <input id="signup-password" type="password" autocomplete="new-password" minlength="8" required />
+            </div>
+            <button type="submit" id="signup-btn">Create Account</button>
+            <button type="button" id="show-login-btn" class="btn-secondary">Back to Sign In</button>
+          </form>
+          <div id="signup-error" class="field-error" role="alert"></div>
+        </div>
+        <div id="signup-message" class="banner banner-info" hidden role="status"></div>
       </div>
 
       <div id="signed-in-panel" hidden>
