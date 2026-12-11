@@ -62,3 +62,11 @@ python -m unittest discover -s tests -v
 ```
 
 The test and evidence records under `tests/` and `docs/` include checks that still need to be run against the configured Supabase project with fictional accounts.
+
+## Day 15 role-aware workflow
+
+The browser loads the verified profile from `GET /api/me` and presents separate employee and finance-reviewer workspaces. Employee users can create and edit only their own submitted claims. Finance reviewers can use the review queue and review eligible claims, but cannot create or edit claims.
+
+The review action is available on claim detail only for a `finance_reviewer` viewing another user's `Submitted` claim. The API re-checks role and state, while the Supabase RPC performs the atomic status/history update. Rejected actions leave the claim status and review-history count unchanged.
+
+Day 15 evidence templates are maintained under `docs/`; automated workflow checks are under `tests/`.

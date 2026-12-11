@@ -1,4 +1,11 @@
-import { getClaim, getSession, listMyTrips, restoreSession } from "./api.js";
+import {
+  getClaim,
+  getVerifiedProfile,
+  getSession,
+  listMyTrips,
+  restoreSession,
+  reviewClaim,
+} from "./api.js";
 
 const params = new URLSearchParams(window.location.search);
 const claimId = params.get("id");
@@ -8,6 +15,12 @@ const detailLoading = document.getElementById("detail-loading");
 const notFoundCard = document.getElementById("not-found-card");
 const detailCard = document.getElementById("detail-card");
 const historyCard = document.getElementById("history-card");
+const reviewCard = document.getElementById("review-card");
+const reviewForm = document.getElementById("review-form");
+const reviewDecision = document.getElementById("review-decision");
+const reviewComment = document.getElementById("review-comment");
+const reviewError = document.getElementById("review-error");
+const reviewSubmitBtn = document.getElementById("review-submit-btn");
 
 const statusBadge = document.getElementById("claim-status-badge");
 const editLink = document.getElementById("edit-claim-link");
@@ -50,9 +63,10 @@ async function loadDetail() {
 
   detailLoading.hidden = false;
   try {
-    const [claim, trips] = await Promise.all([
+    const [claim, trips, profile] = await Promise.all([
       getClaim(claimId),
       listMyTrips().catch(() => []),
+      getVerifiedProfile(),
     ]);
     const tripMatch = trips.find((t) => t.id === claim.trip_id);
 
@@ -76,6 +90,11 @@ async function loadDetail() {
     if (claim.status === "Submitted" && (isOwner || !session.user?.id)) {
       editLink.href = `create.html?id=${encodeURIComponent(claim.id)}`;
       editLink.hidden = false;
+    }
+
+    const isReviewer = profile.role === "finance_reviewer";
+    if (isReviewer && claim.status === "Submitted" && !isOwner) {
+      reviewCard.hidden = false;
     }
 
     const reviews = claim.reviews || [];
@@ -113,5 +132,35 @@ function escapeHtml(text) {
   div.textContent = String(text ?? "");
   return div.innerHTML;
 }
+
+reviewForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  reviewError.textContent = "";
+  const decision = reviewDecision.value;
+  if (!decision) {
+    reviewError.textContent = "Select Approve or Reject.";
+    return;
+  }
+  if (decision === "Rejected" && !reviewComment.value.trim()) {
+    reviewError.textContent = "A comment is required when rejecting a claim.";
+    return;
+  }
+
+  reviewSubmitBtn.disabled = true;
+  reviewSubmitBtn.textContent = "Submitting...";
+  try {
+    await reviewClaim(claimId, {
+      decision,
+      comment: reviewComment.value.trim() || null,
+    });
+    showBanner("Review saved. Reloading the claim...", "success");
+    window.location.reload();
+  } catch (err) {
+    reviewError.textContent = err.message || "Review could not be saved.";
+  } finally {
+    reviewSubmitBtn.disabled = false;
+    reviewSubmitBtn.textContent = "Submit Decision";
+  }
+});
 
 loadDetail();

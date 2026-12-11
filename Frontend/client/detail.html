@@ -92,6 +92,26 @@
           </table>
         </div>
       </section>
+
+      <section id="review-card" class="card" hidden>
+        <h2 style="margin-top: 0; font-size: 1.1rem;">Reviewer Action</h2>
+        <form id="review-form" novalidate>
+          <div class="field">
+            <label for="review-decision">Decision</label>
+            <select id="review-decision" required>
+              <option value="">Select a decision...</option>
+              <option value="Approved">Approve</option>
+              <option value="Rejected">Reject</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="review-comment">Comment</label>
+            <textarea id="review-comment" maxlength="500" rows="3" placeholder="Required when rejecting"></textarea>
+          </div>
+          <div id="review-error" class="field-error" role="alert"></div>
+          <button type="submit" id="review-submit-btn" class="btn">Submit Decision</button>
+        </form>
+      </section>
     </main>
   </div>
 

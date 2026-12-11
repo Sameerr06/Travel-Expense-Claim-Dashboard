@@ -5,6 +5,7 @@ import {
   listPolicies,
   restoreSession,
   updateClaim,
+  getVerifiedProfile,
 } from "./api.js";
 
 const params = new URLSearchParams(window.location.search);
@@ -162,10 +163,19 @@ async function initForm() {
   formLoading.hidden = false;
   claimForm.hidden = true;
   try {
-    const [trips, policies] = await Promise.all([
+    const [trips, policies, profile] = await Promise.all([
       listMyTrips(),
       listPolicies(),
+      getVerifiedProfile(),
     ]);
+
+    if (profile.role !== "employee") {
+      showBanner("This workspace is restricted to employee accounts.", "error");
+      formLoading.hidden = true;
+      claimForm.hidden = true;
+      submitBtn.disabled = true;
+      return;
+    }
 
     for (const trip of trips) {
       const opt = document.createElement("option");

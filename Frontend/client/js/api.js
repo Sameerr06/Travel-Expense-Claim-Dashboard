@@ -237,6 +237,17 @@ export function getClaim(claimId) {
   return request(`/api/claims/${encodeURIComponent(claimId)}`);
 }
 
+export function getVerifiedProfile() {
+  return request("/api/me");
+}
+
+export function reviewClaim(claimId, payload) {
+  return request(`/api/claims/${encodeURIComponent(claimId)}/review`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export function createClaim(payload) {
   return request("/api/claims", {
     method: "POST",

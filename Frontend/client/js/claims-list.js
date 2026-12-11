@@ -6,6 +6,7 @@ import {
   signOut,
   signUpWithPassword,
   signInWithPassword,
+  getVerifiedProfile,
 } from "./api.js";
 
 const signedOutPanel = document.getElementById("signed-out-panel");
@@ -50,6 +51,8 @@ const pagination = document.getElementById("pagination");
 const previousPage = document.getElementById("previous-page");
 const nextPage = document.getElementById("next-page");
 const paginationLabel = document.getElementById("pagination-label");
+const roleLabel = document.getElementById("role-label");
+const newClaimLink = document.getElementById("new-claim-link");
 
 let currentPage = 1;
 let currentPageSize = 10;
@@ -113,6 +116,15 @@ async function loadClaims() {
 
   loadingState.hidden = false;
   try {
+    const profile = await getVerifiedProfile();
+    const isReviewer = profile.role === "finance_reviewer";
+    roleLabel.textContent = isReviewer ? "Finance Reviewer" : "Employee";
+    roleLabel.hidden = false;
+    newClaimLink.hidden = isReviewer;
+    document.querySelector("main.card").setAttribute(
+      "aria-label",
+      isReviewer ? "Reviewer claim queue" : "Employee claims workspace"
+    );
     const selectedStatus = statusFilter.value;
     const params = {
       search: searchInput.value.trim(),
@@ -148,6 +160,8 @@ async function loadClaims() {
         ? "No claims match the active search and filters."
         : "No claims yet.";
       clearFilterBtn.hidden = !activeFilter;
+      const emptyNewLink = emptyState.querySelector('a[href="create.html"]');
+      if (emptyNewLink) emptyNewLink.hidden = isReviewer;
       emptyState.hidden = false;
       return;
     }
