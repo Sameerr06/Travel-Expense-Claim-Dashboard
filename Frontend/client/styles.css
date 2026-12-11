@@ -18,6 +18,11 @@
   box-sizing: border-box;
 }
 
+/* Keep the hidden attribute authoritative over display rules such as .toolbar's flex. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;

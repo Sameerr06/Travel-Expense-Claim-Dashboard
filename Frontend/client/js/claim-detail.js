@@ -87,12 +87,15 @@ async function loadDetail() {
     detailDescription.textContent = claim.description;
 
     const isOwner = session.user?.id === claim.employee_id;
-    if (claim.status === "Submitted" && (isOwner || !session.user?.id)) {
+    const isReviewer = profile.role === "finance_reviewer";
+    // Only employees may edit claims (the API rejects edits from other roles).
+    if (claim.status === "Submitted" && profile.role === "employee" && (isOwner || !session.user?.id)) {
       editLink.href = `create.html?id=${encodeURIComponent(claim.id)}`;
       editLink.hidden = false;
     }
 
-    const isReviewer = profile.role === "finance_reviewer";
+    const newClaimLink = document.getElementById("new-claim-link");
+    if (newClaimLink) newClaimLink.hidden = isReviewer;
     if (isReviewer && claim.status === "Submitted" && !isOwner) {
       reviewCard.hidden = false;
     }

@@ -6,7 +6,12 @@ from typing import Optional
 import httpx
 from fastapi import Depends, Header
 from supabase import Client
-from supabase_auth.errors import AuthApiError
+from supabase_auth.errors import (
+    AuthApiError,
+    AuthError,
+    AuthInvalidJwtError,
+    AuthSessionMissingError,
+)
 
 from .data.claims_repo import ClaimsRepository, get_user_supabase_client
 from .errors import AppError
@@ -47,6 +52,11 @@ def _verify_token(token: str) -> tuple[Client, object]:
     except AuthApiError as exc:
         if exc.status in (400, 401, 403):
             raise AppError(401, "unauthorized", "Invalid or expired session token") from exc
+        raise AppError(503, "auth_unavailable", "Supabase Auth is temporarily unavailable") from exc
+    except (AuthInvalidJwtError, AuthSessionMissingError) as exc:
+        raise AppError(401, "unauthorized", "Invalid or expired session token") from exc
+    except AuthError as exc:
+        # Network failures (e.g. TLS handshake timeouts) surface as AuthRetryableError.
         raise AppError(503, "auth_unavailable", "Supabase Auth is temporarily unavailable") from exc
     except httpx.HTTPError as exc:
         raise AppError(503, "auth_unavailable", "Supabase Auth is temporarily unavailable") from exc
