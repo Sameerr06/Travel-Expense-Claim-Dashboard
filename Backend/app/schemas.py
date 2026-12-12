@@ -94,6 +94,7 @@ class ReviewHistoryItem(BaseModel):
     new_status: Optional[ClaimStatus] = None
     action: Optional[str] = None
     created_at: datetime
+    reviewer_name: Optional[str] = None
 
 
 class ClaimResponse(BaseModel):
@@ -110,11 +111,17 @@ class ClaimResponse(BaseModel):
     status: ClaimStatus
     created_at: datetime
     updated_at: datetime
+    trip_name: Optional[str] = None
+    owner_name: Optional[str] = None
 
 
 class ClaimDetailResponse(ClaimResponse):
-    """Single claim record including its review history."""
+    """Single claim record with its review history and the caller's allowed actions."""
 
+    can_edit: bool = False
+    can_review: bool = False
+    category_limit: Optional[float] = None
+    within_limit: Optional[bool] = None
     reviews: list[ReviewHistoryItem] = Field(default_factory=list)
 
 

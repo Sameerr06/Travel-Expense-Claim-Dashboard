@@ -7,71 +7,95 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="container">
-    <header class="topbar">
-      <h1 id="page-title">New Expense Claim</h1>
-      <nav class="nav-links" aria-label="Primary">
-        <a href="index.html" class="btn btn-secondary">Back to Claims</a>
+  <header class="appbar">
+    <div class="appbar-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">TE</span>Travel &amp; Expense</a>
+      <nav class="appnav" aria-label="Primary">
+        <a href="index.html">Claims</a>
+        <a href="create.html" id="new-claim-nav" data-employee-only hidden>New claim</a>
       </nav>
-    </header>
-
-    <main class="card">
-      <div id="error-summary" class="banner banner-error" hidden role="alert" aria-live="assertive" tabindex="-1">
-        <strong id="error-summary-title">Please fix the following before continuing:</strong>
-        <ul id="error-summary-list" style="margin: 0.4rem 0 0 1.2rem; padding: 0;"></ul>
+      <div id="signed-in-panel" class="user-area" hidden>
+        <div class="user-chip">
+          <span id="session-email" class="user-email"></span>
+          <span id="role-label" class="role-tag" hidden></span>
+        </div>
+        <button type="button" id="logout-btn" class="btn-secondary btn-sm">Sign out</button>
       </div>
+    </div>
+  </header>
 
-      <div id="form-banner" class="banner" hidden role="status" aria-live="polite"></div>
-      <div id="form-loading" class="muted" hidden>Loading claim form...</div>
+  <main class="page page-narrow">
+    <a href="index.html" id="back-link" class="back-link">← All claims</a>
 
-      <form id="claim-form" novalidate>
-        <div class="field">
+    <div class="page-header">
+      <div>
+        <h1 id="page-title">New expense claim</h1>
+        <p id="page-lead">Claim back an expense from one of your trips. A finance reviewer will check it.</p>
+      </div>
+    </div>
+
+    <div id="error-summary" class="banner banner-error" hidden role="alert" aria-live="assertive" tabindex="-1">
+      <strong id="error-summary-title">Please fix the following before continuing:</strong>
+      <ul id="error-summary-list" style="margin: 0.4rem 0 0 1.2rem; padding: 0;"></ul>
+    </div>
+
+    <div id="form-banner" class="banner" hidden role="status" aria-live="polite"></div>
+    <div id="form-loading" class="card muted" hidden>Loading claim form…</div>
+
+    <form id="claim-form" class="card" novalidate>
+      <div class="form-grid">
+        <div class="field span-2">
           <label for="trip_id">Trip</label>
           <select id="trip_id" name="trip_id" required aria-required="true" aria-describedby="error-trip_id">
-            <option value="">Select a trip...</option>
+            <option value="">Select a trip…</option>
           </select>
           <div id="error-trip_id" class="field-error" aria-live="polite"></div>
         </div>
 
         <div class="field">
           <label for="category">Category</label>
-          <select id="category" name="category" required aria-required="true" aria-describedby="error-category">
-            <option value="">Select a category...</option>
+          <select id="category" name="category" required aria-required="true" aria-describedby="category-hint error-category">
+            <option value="">Select a category…</option>
           </select>
+          <div id="category-hint" class="hint">Each category shows its claim limit.</div>
           <div id="error-category" class="field-error" aria-live="polite"></div>
         </div>
 
         <div class="field">
-          <label for="amount">Amount (Rs)</label>
-          <input id="amount" name="amount" type="text" inputmode="decimal" placeholder="1200.00" required aria-required="true" aria-describedby="error-amount" />
-          <div id="error-amount" class="field-error" aria-live="polite"></div>
-        </div>
-
-        <div class="field">
-          <label for="expense_date">Expense Date</label>
+          <label for="expense_date">Expense date</label>
           <input id="expense_date" name="expense_date" type="date" required aria-required="true" aria-describedby="error-expense_date" />
           <div id="error-expense_date" class="field-error" aria-live="polite"></div>
         </div>
 
         <div class="field">
+          <label for="amount">Amount</label>
+          <div class="input-prefix">
+            <span aria-hidden="true">Rs</span>
+            <input id="amount" name="amount" type="text" inputmode="decimal" placeholder="1200.00" required aria-required="true" aria-describedby="error-amount" />
+          </div>
+          <div id="error-amount" class="field-error" aria-live="polite"></div>
+        </div>
+
+        <div class="field">
+          <label for="receipt_path">Receipt path <span class="muted" style="font-weight: 400;">(optional)</span></label>
+          <input id="receipt_path" name="receipt_path" type="text" placeholder="receipts/c-new.jpg" aria-describedby="receipt-hint error-receipt_path" />
+          <div id="receipt-hint" class="hint">Claims without a receipt can't be approved.</div>
+          <div id="error-receipt_path" class="field-error" aria-live="polite"></div>
+        </div>
+
+        <div class="field span-2">
           <label for="description">Description</label>
           <textarea id="description" name="description" rows="3" maxlength="500" placeholder="Team lunch during client visit" required aria-required="true" aria-describedby="error-description"></textarea>
           <div id="error-description" class="field-error" aria-live="polite"></div>
         </div>
+      </div>
 
-        <div class="field">
-          <label for="receipt_path">Receipt Path (optional)</label>
-          <input id="receipt_path" name="receipt_path" type="text" placeholder="receipts/c-new.jpg" aria-describedby="error-receipt_path" />
-          <div id="error-receipt_path" class="field-error" aria-live="polite"></div>
-        </div>
-
-        <div class="actions-row">
-          <button type="submit" id="submit-btn">Submit Claim</button>
-          <a href="index.html" id="cancel-link" class="btn btn-secondary">Cancel</a>
-        </div>
-      </form>
-    </main>
-  </div>
+      <div class="form-actions">
+        <a href="index.html" id="cancel-link" class="btn btn-secondary">Cancel</a>
+        <button type="submit" id="submit-btn">Submit Claim</button>
+      </div>
+    </form>
+  </main>
 
   <script type="module" src="js/claim-form.js"></script>
 </body>

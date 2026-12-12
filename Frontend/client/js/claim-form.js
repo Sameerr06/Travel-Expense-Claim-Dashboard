@@ -7,6 +7,8 @@ import {
   updateClaim,
   getVerifiedProfile,
 } from "./api.js";
+import { formatAmount } from "./format.js";
+import { bindSignOut, showUser } from "./shell.js";
 
 const params = new URLSearchParams(window.location.search);
 const editClaimId = params.get("id");
@@ -19,6 +21,8 @@ const formLoading = document.getElementById("form-loading");
 const claimForm = document.getElementById("claim-form");
 const submitBtn = document.getElementById("submit-btn");
 const cancelLink = document.getElementById("cancel-link");
+const backLink = document.getElementById("back-link");
+const pageLead = document.getElementById("page-lead");
 
 const fields = {
   trip_id: document.getElementById("trip_id"),
@@ -149,15 +153,21 @@ async function initForm() {
     return;
   }
   if (!session?.access_token) {
-    showBanner("Sign in on the Claims List page before creating or editing a claim.", "info");
+    formBanner.innerHTML = 'You are signed out. <a href="index.html">Sign in</a> to create or edit a claim.';
+    formBanner.className = "banner banner-info";
+    formBanner.hidden = false;
+    claimForm.hidden = true;
     submitBtn.disabled = true;
     return;
   }
 
   if (editClaimId) {
-    pageTitle.textContent = "Edit Expense Claim";
+    pageTitle.textContent = "Edit expense claim";
+    pageLead.textContent = "You can change this claim until a reviewer decides on it.";
     submitBtn.textContent = "Save Changes";
     cancelLink.href = `detail.html?id=${encodeURIComponent(editClaimId)}`;
+    backLink.href = cancelLink.href;
+    backLink.textContent = "← Back to claim";
   }
 
   formLoading.hidden = false;
@@ -169,8 +179,10 @@ async function initForm() {
       getVerifiedProfile(),
     ]);
 
+    showUser(profile, session.user?.email);
+
     if (profile.role !== "employee") {
-      showBanner("This workspace is restricted to employee accounts.", "error");
+      showBanner("Only employees can create or edit claims. Finance reviewers review claims from the claims list.", "error");
       formLoading.hidden = true;
       claimForm.hidden = true;
       submitBtn.disabled = true;
@@ -187,7 +199,7 @@ async function initForm() {
     for (const policy of policies) {
       const opt = document.createElement("option");
       opt.value = policy.category;
-      opt.textContent = `${policy.category} (limit Rs ${Number(policy.limit_amount).toFixed(2)})`;
+      opt.textContent = `${policy.category} (limit ${formatAmount(policy.limit_amount)})`;
       fields.category.appendChild(opt);
     }
 
@@ -267,4 +279,5 @@ claimForm.addEventListener("submit", async (e) => {
   }
 });
 
+bindSignOut();
 initForm();

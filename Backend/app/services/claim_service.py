@@ -8,6 +8,7 @@ from ..data.claims_repo import ClaimsRepository
 from ..errors import AppError
 from ..rules.claim_rules import (
     ALLOWED_STATUSES,
+    claim_permissions,
     ensure_can_edit_claim,
     ensure_can_read_claim,
     ensure_category_exists,
@@ -103,7 +104,7 @@ class ClaimService:
             )
 
         owner_filter = None if user.role == "finance_reviewer" else user.id
-        return self.repo.list_claims(
+        page_result = self.repo.list_claims(
             employee_id=owner_filter,
             status_filter=status_filter,
             search=clean_search,
@@ -115,16 +116,45 @@ class ClaimService:
             page=page,
             page_size=page_size,
         )
+        page_result["items"] = self._with_names(page_result["items"])
+        return page_result
+
+    def _with_names(self, claims: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Attach trip and owner names so the browser never has to look them up."""
+        names = self.repo.get_claim_display_names([str(c["id"]) for c in claims])
+        return [
+            {
+                **claim,
+                "trip_name": names.get(str(claim["id"]), {}).get("trip_name"),
+                "owner_name": names.get(str(claim["id"]), {}).get("owner_name"),
+            }
+            for claim in claims
+        ]
 
     def get_claim_detail(
         self, user: AuthenticatedUser, claim_id: str
     ) -> dict[str, Any]:
-        """Return a single claim with its review history."""
+        """Return a single claim with names, review history and allowed actions."""
         normalized_id = validate_uuid(claim_id, "id")
         claim = self.repo.get_claim_by_id(normalized_id)
         ensure_can_read_claim(claim, user.id, user.role)
-        reviews = self.repo.get_claim_reviews(normalized_id)
-        return {**claim, "reviews": reviews}
+        reviewer_names = self.repo.get_reviewer_names(normalized_id)
+        reviews = [
+            {**review, "reviewer_name": reviewer_names.get(str(review["id"]))}
+            for review in self.repo.get_claim_reviews(normalized_id)
+        ]
+        (named_claim,) = self._with_names([claim])
+        policy = self.repo.get_policy_by_category(claim["category"])
+        category_limit = float(policy["limit_amount"]) if policy else None
+        return {
+            **named_claim,
+            **claim_permissions(claim, user.id, user.role),
+            "category_limit": category_limit,
+            "within_limit": (
+                None if category_limit is None else float(claim["amount"]) <= category_limit
+            ),
+            "reviews": reviews,
+        }
 
     def create_claim(
         self,

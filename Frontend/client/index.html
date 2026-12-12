@@ -7,103 +7,85 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="container">
-    <header class="topbar">
-      <h1>Travel &amp; Expense Claims</h1>
-      <nav class="nav-links" aria-label="Primary">
-        <a href="index.html" class="btn btn-secondary">Claims List</a>
-        <a href="create.html" id="new-claim-link" class="btn">New Claim</a>
+  <header class="appbar">
+    <div class="appbar-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">TE</span>Travel &amp; Expense</a>
+      <nav class="appnav" aria-label="Primary">
+        <a href="index.html" aria-current="page" data-signed-in-only hidden>Claims</a>
+        <a href="create.html" data-employee-only hidden>New claim</a>
       </nav>
-    </header>
-
-    <section class="card" aria-label="Account session">
-      <div id="signed-out-panel">
-        <div id="login-panel">
-          <form id="login-form" class="auth-bar" novalidate>
-            <div class="field">
-              <label for="login-email">Email</label>
-              <input id="login-email" type="email" autocomplete="email" required />
-            </div>
-            <div class="field">
-              <label for="login-password">Password</label>
-              <input id="login-password" type="password" autocomplete="current-password" required />
-            </div>
-            <button type="submit" id="login-btn">Sign In</button>
-            <button type="button" id="show-signup-btn" class="btn-secondary">Create Account</button>
-          </form>
-          <div id="login-error" class="field-error" role="alert"></div>
+      <div id="signed-in-panel" class="user-area" hidden>
+        <div class="user-chip">
+          <span id="session-email" class="user-email"></span>
+          <span id="role-label" class="role-tag" hidden></span>
         </div>
-
-        <div id="signup-panel" hidden>
-          <form id="signup-form" class="auth-bar" novalidate>
-            <div class="field">
-              <label for="signup-name">Full name</label>
-              <input id="signup-name" type="text" autocomplete="name" maxlength="120" required />
-            </div>
-            <div class="field">
-              <label for="signup-email">Email</label>
-              <input id="signup-email" type="email" autocomplete="email" required />
-            </div>
-            <div class="field">
-              <label for="signup-password">Password</label>
-              <input id="signup-password" type="password" autocomplete="new-password" minlength="8" required />
-            </div>
-            <button type="submit" id="signup-btn">Create Account</button>
-            <button type="button" id="show-login-btn" class="btn-secondary">Back to Sign In</button>
-          </form>
-          <div id="signup-error" class="field-error" role="alert"></div>
-        </div>
-        <div id="signup-message" class="banner banner-info" hidden role="status"></div>
+        <button type="button" id="logout-btn" class="btn-secondary btn-sm">Sign out</button>
       </div>
+    </div>
+  </header>
 
-      <div id="signed-in-panel" hidden>
-        <div class="toolbar" style="margin-bottom: 0;">
-          <div>
-            Signed in as <strong id="session-email"></strong>
-            <span id="role-label" class="badge" hidden></span>
-          </div>
-          <button type="button" id="logout-btn" class="btn-secondary">Sign Out</button>
-        </div>
+  <section id="signed-out-panel" class="auth-wrap" style="max-width: 640px;" aria-label="Choose how to sign in" hidden>
+    <div class="page-header" style="justify-content: center; text-align: center;">
+      <div>
+        <h1>Welcome</h1>
+        <p>Choose how you want to sign in.</p>
       </div>
-    </section>
+    </div>
+    <div class="role-choice">
+      <a href="employee-login.html">
+        <strong>Employee</strong>
+        <span>Submit expense claims and track their review.</span>
+      </a>
+      <a href="reviewer-login.html">
+        <strong>Finance reviewer</strong>
+        <span>Review submitted claims against the expense policy.</span>
+      </a>
+    </div>
+  </section>
 
-    <main class="card">
-      <div class="toolbar">
-        <div class="field" style="margin-bottom: 0; flex: 1 1 220px;">
-          <label for="search-input">Search category or description</label>
-          <input id="search-input" type="text" maxlength="100" placeholder="Search claims..." />
+  <main id="list-section" class="page" hidden>
+    <div class="page-header">
+      <div>
+        <h1 id="list-title">Claims</h1>
+        <p id="list-subtitle"></p>
+      </div>
+      <a href="create.html" id="new-claim-link" class="btn" hidden>+ New claim</a>
+    </div>
+
+    <section class="card" aria-label="Search and filters">
+      <div class="filters">
+        <div class="field field-search">
+          <label for="search-input">Search</label>
+          <input id="search-input" type="search" maxlength="100" placeholder="Category or description" />
         </div>
-        <div class="field" style="margin-bottom: 0;">
+        <div class="field">
           <label for="status-filter">Status</label>
-          <select id="status-filter" style="min-width: 160px;">
+          <select id="status-filter">
             <option value="">All statuses</option>
             <option value="Submitted">Submitted</option>
             <option value="Approved">Approved</option>
             <option value="Rejected">Rejected</option>
           </select>
         </div>
-        <div class="field" style="margin-bottom: 0;">
+        <div class="field">
           <label for="category-filter">Category</label>
-          <select id="category-filter" style="min-width: 150px;">
+          <select id="category-filter">
             <option value="">All categories</option>
-            <option value="Meals">Meals</option>
-            <option value="Travel">Travel</option>
-            <option value="Lodging">Lodging</option>
           </select>
         </div>
-        <div class="field" style="margin-bottom: 0;">
+        <div class="field">
           <label for="date-from-filter">Expense from</label>
           <input id="date-from-filter" type="date" />
         </div>
-        <div class="field" style="margin-bottom: 0;">
+        <div class="field">
           <label for="date-to-filter">Expense to</label>
           <input id="date-to-filter" type="date" />
         </div>
       </div>
-      <div class="toolbar">
-        <div class="field" style="margin-bottom: 0;">
+      <div class="filters-secondary">
+        <div class="field">
           <label for="sort-select">Sort by</label>
-          <select id="sort-select" style="min-width: 150px;">
+          <select id="sort-select">
             <option value="created_at">Created date</option>
             <option value="expense_date">Expense date</option>
             <option value="amount">Amount</option>
@@ -111,59 +93,63 @@
             <option value="id">Claim ID</option>
           </select>
         </div>
-        <div class="field" style="margin-bottom: 0;">
-          <label for="direction-select">Direction</label>
-          <select id="direction-select" style="min-width: 120px;">
-            <option value="desc">Descending</option>
-            <option value="asc">Ascending</option>
+        <div class="field" style="min-width: 200px;">
+          <label for="direction-select">Order</label>
+          <select id="direction-select">
+            <option value="desc">Newest / highest first</option>
+            <option value="asc">Oldest / lowest first</option>
           </select>
         </div>
-        <div class="field" style="margin-bottom: 0;">
-          <label for="page-size-select">Page size</label>
-          <select id="page-size-select" style="min-width: 100px;">
+        <div class="field" style="min-width: 100px;">
+          <label for="page-size-select">Per page</label>
+          <select id="page-size-select">
             <option value="10">10</option>
             <option value="25">25</option>
             <option value="50">50</option>
           </select>
         </div>
+        <div class="spacer"></div>
+        <button type="button" id="clear-filter-btn-top" class="btn-ghost">Clear all</button>
         <button type="button" id="refresh-btn" class="btn-secondary">Refresh</button>
-        <button type="button" id="clear-filter-btn-top" class="btn-secondary">Clear all</button>
       </div>
+    </section>
 
-      <div id="list-banner" class="banner" hidden role="status"></div>
+    <div id="list-banner" class="banner" hidden role="status"></div>
 
-      <div id="loading-state" class="muted" hidden>Loading claims...</div>
+    <section class="card card-flush" aria-label="Claims">
+      <div id="loading-state" class="list-state" hidden>Loading claims…</div>
 
-      <div id="empty-state" hidden>
+      <div id="empty-state" class="list-state" hidden>
         <p id="empty-message">No claims yet.</p>
-        <div class="actions-row">
-          <button type="button" id="clear-filter-btn" class="btn-secondary" hidden>Clear filter</button>
-          <a href="create.html" class="btn">New Claim</a>
+        <div class="actions">
+          <button type="button" id="clear-filter-btn" class="btn-secondary" hidden>Clear filters</button>
+          <a href="create.html" class="btn">+ New claim</a>
         </div>
       </div>
 
       <div id="table-wrap" class="table-wrap" hidden>
-        <table>
+        <table id="claims-table" class="claims-table">
           <thead>
             <tr>
-              <th>Claim ID</th>
-              <th>Trip ID</th>
-              <th>Category</th>
-              <th>Amount (Rs)</th>
-              <th>Status</th>
-              <th>Action</th>
+              <th scope="col">Claim</th>
+              <th scope="col">Trip</th>
+              <th scope="col" class="col-owner">Employee</th>
+              <th scope="col">Expense date</th>
+              <th scope="col" class="align-right">Amount</th>
+              <th scope="col">Status</th>
             </tr>
           </thead>
           <tbody id="claims-tbody"></tbody>
         </table>
       </div>
-      <div id="pagination" class="toolbar" hidden>
-        <button type="button" id="previous-page" class="btn-secondary">Previous</button>
+
+      <div id="pagination" class="pagination" hidden>
+        <button type="button" id="previous-page" class="btn-secondary btn-sm">← Previous</button>
         <span id="pagination-label" class="muted"></span>
-        <button type="button" id="next-page" class="btn-secondary">Next</button>
+        <button type="button" id="next-page" class="btn-secondary btn-sm">Next →</button>
       </div>
-    </main>
-  </div>
+    </section>
+  </main>
 
   <script type="module" src="js/claims-list.js"></script>
 </body>

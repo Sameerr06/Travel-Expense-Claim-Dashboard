@@ -1,11 +1,11 @@
 import {
   getClaim,
   getVerifiedProfile,
-  getSession,
-  listMyTrips,
   restoreSession,
   reviewClaim,
 } from "./api.js";
+import { escapeHtml, formatAmount, formatDate, formatDateTime } from "./format.js";
+import { bindSignOut, showUser } from "./shell.js";
 
 const params = new URLSearchParams(window.location.search);
 const claimId = params.get("id");
@@ -16,12 +16,15 @@ const notFoundCard = document.getElementById("not-found-card");
 const detailCard = document.getElementById("detail-card");
 const historyCard = document.getElementById("history-card");
 const reviewCard = document.getElementById("review-card");
+const ownerActions = document.getElementById("owner-actions");
+const statusNote = document.getElementById("status-note");
+const statusNoteText = document.getElementById("status-note-text");
 const reviewForm = document.getElementById("review-form");
-const reviewDecision = document.getElementById("review-decision");
 const reviewComment = document.getElementById("review-comment");
 const reviewError = document.getElementById("review-error");
 const reviewSubmitBtn = document.getElementById("review-submit-btn");
 
+const detailHeading = document.getElementById("detail-heading");
 const statusBadge = document.getElementById("claim-status-badge");
 const editLink = document.getElementById("edit-claim-link");
 const detailId = document.getElementById("detail-id");
@@ -30,17 +33,58 @@ const detailOwner = document.getElementById("detail-owner");
 const detailCategory = document.getElementById("detail-category");
 const detailAmount = document.getElementById("detail-amount");
 const detailDate = document.getElementById("detail-date");
+const detailCreated = document.getElementById("detail-created");
 const detailReceipt = document.getElementById("detail-receipt");
 const detailDescription = document.getElementById("detail-description");
+const policyLimit = document.getElementById("policy-limit");
+const policyReceipt = document.getElementById("policy-receipt");
 
 const noReviews = document.getElementById("no-reviews");
-const reviewsTableWrap = document.getElementById("reviews-table-wrap");
-const reviewsTbody = document.getElementById("reviews-tbody");
+const historyList = document.getElementById("history-list");
 
 function showBanner(message, type = "error") {
   detailBanner.textContent = message;
   detailBanner.className = `banner banner-${type}`;
   detailBanner.hidden = false;
+}
+
+function renderPolicy(claim) {
+  if (claim.category_limit != null) {
+    policyLimit.className = `policy-check ${claim.within_limit ? "ok" : "bad"}`;
+    policyLimit.innerHTML = `
+      <span>${escapeHtml(claim.category)} limit ${escapeHtml(formatAmount(claim.category_limit))}</span>
+      <strong>${claim.within_limit ? "Within limit" : "Over limit"}</strong>`;
+    policyLimit.hidden = false;
+  }
+  const hasReceipt = Boolean(claim.receipt_path);
+  policyReceipt.className = `policy-check ${hasReceipt ? "ok" : "bad"}`;
+  policyReceipt.innerHTML = `<span>Receipt</span><strong>${hasReceipt ? "Attached" : "Missing"}</strong>`;
+}
+
+function renderHistory(reviews) {
+  if (reviews.length === 0) {
+    noReviews.hidden = false;
+    return;
+  }
+  historyList.innerHTML = "";
+  for (const r of reviews) {
+    const li = document.createElement("li");
+    const reviewer = r.reviewer_name || r.reviewer_id;
+    const fromTo = r.previous_status && r.new_status
+      ? ` · ${escapeHtml(r.previous_status)} → ${escapeHtml(r.new_status)}`
+      : "";
+    li.innerHTML = `
+      <span class="timeline-dot ${escapeHtml(r.decision)}" aria-hidden="true"></span>
+      <div class="timeline-head">
+        <span class="badge badge-${escapeHtml(r.decision)}">${escapeHtml(r.decision)}</span>
+        <strong>${escapeHtml(reviewer)}</strong>
+      </div>
+      <div class="timeline-meta">${escapeHtml(formatDateTime(r.created_at))}${fromTo}</div>
+      ${r.comment ? `<p class="timeline-comment">${escapeHtml(r.comment)}</p>` : ""}
+    `;
+    historyList.appendChild(li);
+  }
+  historyList.hidden = false;
 }
 
 async function loadDetail() {
@@ -52,7 +96,9 @@ async function loadDetail() {
     return;
   }
   if (!session?.access_token) {
-    showBanner("Sign in on the Claims List page first to view claim details.", "info");
+    detailBanner.innerHTML = 'You are signed out. <a href="index.html">Sign in</a> to view this claim.';
+    detailBanner.className = "banner banner-info";
+    detailBanner.hidden = false;
     return;
   }
 
@@ -63,63 +109,48 @@ async function loadDetail() {
 
   detailLoading.hidden = false;
   try {
-    const [claim, trips, profile] = await Promise.all([
+    const [claim, profile] = await Promise.all([
       getClaim(claimId),
-      listMyTrips().catch(() => []),
       getVerifiedProfile(),
     ]);
-    const tripMatch = trips.find((t) => t.id === claim.trip_id);
+    showUser(profile, session.user?.email);
 
     detailLoading.hidden = true;
     detailCard.hidden = false;
     historyCard.hidden = false;
 
+    document.title = `${claim.category} claim — Travel & Expense Review`;
+    detailHeading.textContent = `${claim.category} claim`;
     statusBadge.textContent = claim.status;
-    statusBadge.className = `badge badge-${claim.status}`;
+    statusBadge.className = `badge badge-lg badge-${claim.status}`;
 
     detailId.textContent = claim.id;
-    detailTrip.textContent = tripMatch ? `${tripMatch.name} (${claim.trip_id})` : claim.trip_id;
-    detailOwner.textContent = claim.employee_id;
+    detailOwner.textContent = claim.owner_name || claim.employee_id;
+    detailTrip.textContent = claim.trip_name || claim.trip_id;
     detailCategory.textContent = claim.category;
-    detailAmount.textContent = `Rs ${Number(claim.amount).toFixed(2)}`;
-    detailDate.textContent = claim.expense_date;
-    detailReceipt.textContent = claim.receipt_path || "None uploaded";
+    detailAmount.textContent = formatAmount(claim.amount);
+    detailDate.textContent = formatDate(claim.expense_date);
+    detailCreated.textContent = formatDateTime(claim.created_at);
+    detailReceipt.textContent = claim.receipt_path || "Not uploaded";
+    detailReceipt.classList.toggle("is-missing", !claim.receipt_path);
     detailDescription.textContent = claim.description;
+    renderPolicy(claim);
 
-    const isOwner = session.user?.id === claim.employee_id;
-    const isReviewer = profile.role === "finance_reviewer";
-    // Only employees may edit claims (the API rejects edits from other roles).
-    if (claim.status === "Submitted" && profile.role === "employee" && (isOwner || !session.user?.id)) {
+    // The API decides which actions this user may take; the page only shows them.
+    if (claim.can_edit) {
       editLink.href = `create.html?id=${encodeURIComponent(claim.id)}`;
       editLink.hidden = false;
+      ownerActions.hidden = false;
+    }
+    reviewCard.hidden = !claim.can_review;
+    if (!claim.can_edit && !claim.can_review) {
+      statusNoteText.textContent = claim.status === "Submitted"
+        ? "Waiting for a finance reviewer to decide."
+        : `This claim was ${claim.status.toLowerCase()} and can no longer be changed.`;
+      statusNote.hidden = false;
     }
 
-    const newClaimLink = document.getElementById("new-claim-link");
-    if (newClaimLink) newClaimLink.hidden = isReviewer;
-    if (isReviewer && claim.status === "Submitted" && !isOwner) {
-      reviewCard.hidden = false;
-    }
-
-    const reviews = claim.reviews || [];
-    if (reviews.length === 0) {
-      noReviews.hidden = false;
-    } else {
-      reviewsTbody.innerHTML = "";
-      for (const r of reviews) {
-        const tr = document.createElement("tr");
-        const previousStatus = r.previous_status || "Submitted";
-        const newStatus = r.new_status || r.decision;
-        tr.innerHTML = `
-          <td>${escapeHtml(previousStatus)} → ${escapeHtml(newStatus)}</td>
-          <td><span class="badge badge-${escapeHtml(r.decision)}">${escapeHtml(r.decision)}</span></td>
-          <td><code>${escapeHtml(r.reviewer_id)}</code></td>
-          <td>${escapeHtml(r.comment || "-")}</td>
-          <td>${escapeHtml(r.created_at)}</td>
-        `;
-        reviewsTbody.appendChild(tr);
-      }
-      reviewsTableWrap.hidden = false;
-    }
+    renderHistory(claim.reviews || []);
   } catch (err) {
     detailLoading.hidden = true;
     if (err.status === 404 || err.status === 400) {
@@ -130,40 +161,32 @@ async function loadDetail() {
   }
 }
 
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = String(text ?? "");
-  return div.innerHTML;
-}
-
 reviewForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   reviewError.textContent = "";
-  const decision = reviewDecision.value;
+  const decision = reviewForm.querySelector('input[name="decision"]:checked')?.value;
   if (!decision) {
-    reviewError.textContent = "Select Approve or Reject.";
-    return;
-  }
-  if (decision === "Rejected" && !reviewComment.value.trim()) {
-    reviewError.textContent = "A comment is required when rejecting a claim.";
+    reviewError.textContent = "Choose Approve or Reject.";
     return;
   }
 
   reviewSubmitBtn.disabled = true;
-  reviewSubmitBtn.textContent = "Submitting...";
+  reviewSubmitBtn.textContent = "Submitting…";
   try {
     await reviewClaim(claimId, {
       decision,
       comment: reviewComment.value.trim() || null,
     });
-    showBanner("Review saved. Reloading the claim...", "success");
+    showBanner("Decision saved. Reloading the claim…", "success");
     window.location.reload();
   } catch (err) {
     reviewError.textContent = err.message || "Review could not be saved.";
+    if (err.field === "comment") reviewComment.focus();
   } finally {
     reviewSubmitBtn.disabled = false;
-    reviewSubmitBtn.textContent = "Submit Decision";
+    reviewSubmitBtn.textContent = "Submit decision";
   }
 });
 
+bindSignOut();
 loadDetail();

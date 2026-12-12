@@ -33,7 +33,7 @@ Copy-Item config.example.js config.js
 python -m http.server 5500
 ```
 
-Open `http://127.0.0.1:5500/index.html` in your browser to create an employee account or sign in. Supabase email-confirmation settings determine whether a new user must confirm their email before signing in.
+Open `http://127.0.0.1:5500/index.html` in your browser and choose a sign-in page: `employee-login.html` (sign in, or create an employee account) or `reviewer-login.html` (finance reviewers). Each page keeps the session only when the account's verified role matches that page; otherwise it signs the account out and links to the right page. Supabase email-confirmation settings determine whether a new user must confirm their email before signing in.
 
 ## Provision an existing practice account
 
@@ -51,7 +51,7 @@ The SQL script is one-time setup, not an application migration. Do not run it in
 
 ## 3. Apply the database migrations and run tests
 
-For a new project, apply migrations in numerical order (`0002` before `0003`, then `0004`). The configured Supabase project has both `0003_day14_auth_rls.sql` and `0004_employee_only_claim_writes.sql` applied. Migration `0004` restricts claim inserts and edits to employee profiles. Do not apply `0002_review_claim_rpc.sql` after `0003`: it reinstates the older RPC that trusts a caller-supplied reviewer ID. Migration `0003` also adds the review-history columns if they are missing.
+For a new project, apply migrations in numerical order (`0002` before `0003`, then `0004`, then `0005`). The configured Supabase project has both `0003_day14_auth_rls.sql` and `0004_employee_only_claim_writes.sql` applied. Migration `0004` restricts claim inserts and edits to employee profiles. Migration `0005_claim_display_names.sql` adds two read-only functions that return trip, owner and reviewer names for claims the caller can already see; until it is applied, the pages show IDs in place of names. Do not apply `0002_review_claim_rpc.sql` after `0003`: it reinstates the older RPC that trusts a caller-supplied reviewer ID. Migration `0003` also adds the review-history columns if they are missing.
 
 The backend verifies tokens with Supabase Auth and uses each caller's JWT for data queries; it does not need a service-role key.
 

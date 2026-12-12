@@ -157,13 +157,14 @@ export async function restoreSession() {
   return refreshSession(session);
 }
 
-export async function signOut() {
+// scope "global" ends every session of the user; "local" ends only this tab's.
+export async function signOut(scope = "global") {
   const session = getSession();
   try {
     if (session?.access_token) {
       let response;
       try {
-        response = await fetch(authUrl("logout"), {
+        response = await fetch(authUrl(`logout?scope=${scope}`), {
           method: "POST",
           headers: authHeaders(session.access_token),
         });

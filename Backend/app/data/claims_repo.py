@@ -3,6 +3,7 @@
 from datetime import date
 from typing import Any, Optional
 
+from postgrest.exceptions import APIError
 from supabase import Client, create_client
 
 from ..config import get_settings
@@ -47,7 +48,57 @@ class ClaimsRepository:
         page_size: int = 10,
     ) -> dict[str, Any]:
         """List visible claims with server-side search, filters, sorting, and range."""
-        query = self.client.table("claims").select("*", count="exact")
+        filters = dict(
+            employee_id=employee_id,
+            status_filter=status_filter,
+            search=search,
+            category=category,
+            date_from=date_from,
+            date_to=date_to,
+        )
+        query = self._filtered_claims(self.client.table("claims").select("*", count="exact"), **filters)
+
+        query = query.order(sort, desc=(direction == "desc"))
+        if sort != "id":
+            query = query.order("id", desc=(direction == "desc"))
+
+        start = (page - 1) * page_size
+        end = start + page_size - 1
+        try:
+            result = query.range(start, end).execute()
+        except APIError as exc:
+            # PostgREST refuses an offset past the last row (PGRST103). The contract is
+            # an empty page that still reports the filtered total.
+            if exc.code != "PGRST103":
+                raise
+            count_query = self._filtered_claims(
+                self.client.table("claims").select("id", count="exact", head=True), **filters
+            )
+            count_result = count_query.execute()
+            return {
+                "items": [],
+                "total": count_result.count or 0,
+                "page": page,
+                "page_size": page_size,
+            }
+        return {
+            "items": result.data or [],
+            "total": result.count if result.count is not None else len(result.data or []),
+            "page": page,
+            "page_size": page_size,
+        }
+
+    @staticmethod
+    def _filtered_claims(
+        query: Any,
+        employee_id: Optional[str],
+        status_filter: Optional[str],
+        search: Optional[str],
+        category: Optional[str],
+        date_from: Optional[date],
+        date_to: Optional[date],
+    ) -> Any:
+        """Apply the list filters shared by the page query and the count query."""
         if employee_id:
             query = query.eq("employee_id", employee_id)
         if status_filter:
@@ -69,20 +120,7 @@ class ClaimsRepository:
             query = query.or_(
                 f"category.ilike.%{safe_search}%,description.ilike.%{safe_search}%"
             )
-
-        query = query.order(sort, desc=(direction == "desc"))
-        if sort != "id":
-            query = query.order("id", desc=(direction == "desc"))
-
-        start = (page - 1) * page_size
-        end = start + page_size - 1
-        result = query.range(start, end).execute()
-        return {
-            "items": result.data or [],
-            "total": result.count if result.count is not None else len(result.data or []),
-            "page": page,
-            "page_size": page_size,
-        }
+        return query
 
     def get_claim_by_id(self, claim_id: str) -> Optional[dict[str, Any]]:
         """Fetch a single claim by UUID, or None if not found."""
@@ -101,6 +139,36 @@ class ClaimsRepository:
             .execute()
         )
         return result.data or []
+
+    def get_claim_display_names(self, claim_ids: list[str]) -> dict[str, dict[str, Any]]:
+        """Map claim ID to its trip and owner names (migration 0005).
+
+        Returns an empty mapping when the database function is not installed yet,
+        so the list and detail pages still load without names.
+        """
+        if not claim_ids:
+            return {}
+        try:
+            result = self.client.rpc(
+                "claim_display_names", {"p_claim_ids": claim_ids}
+            ).execute()
+        except APIError as exc:
+            if exc.code == "PGRST202":
+                return {}
+            raise
+        return {str(row["claim_id"]): row for row in (result.data or [])}
+
+    def get_reviewer_names(self, claim_id: str) -> dict[str, str]:
+        """Map review ID to the reviewer's name for one claim (migration 0005)."""
+        try:
+            result = self.client.rpc(
+                "claim_reviewer_names", {"p_claim_id": claim_id}
+            ).execute()
+        except APIError as exc:
+            if exc.code == "PGRST202":
+                return {}
+            raise
+        return {str(row["review_id"]): row["reviewer_name"] for row in (result.data or [])}
 
     def get_trip_by_id(self, trip_id: str) -> Optional[dict[str, Any]]:
         """Fetch a trip by UUID, or None if not found."""

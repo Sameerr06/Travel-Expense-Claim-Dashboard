@@ -108,3 +108,17 @@ def ensure_can_edit_claim(claim: dict[str, Any] | None, user_id: str) -> dict[st
             field="status",
         )
     return claim
+
+
+def claim_permissions(claim: dict[str, Any], user_id: str, role: str) -> dict[str, bool]:
+    """Which actions the caller may take on this claim, for the browser to show.
+
+    Mirrors the checks the write paths enforce: only the owning employee may edit
+    a Submitted claim, and only a finance reviewer who does not own it may review it.
+    """
+    is_owner = str(claim["employee_id"]) == str(user_id)
+    is_submitted = claim["status"] == "Submitted"
+    return {
+        "can_edit": role == "employee" and is_owner and is_submitted,
+        "can_review": role == "finance_reviewer" and not is_owner and is_submitted,
+    }

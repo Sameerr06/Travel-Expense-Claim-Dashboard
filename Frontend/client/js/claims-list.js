@@ -1,34 +1,19 @@
 import {
   getSession,
   listClaims,
-  listMyTrips,
+  listPolicies,
   restoreSession,
-  signOut,
-  signUpWithPassword,
-  signInWithPassword,
   getVerifiedProfile,
 } from "./api.js";
+import { escapeHtml, formatAmount, formatDate, shortId } from "./format.js";
+import { bindSignOut, hideUser, showUser } from "./shell.js";
 
 const signedOutPanel = document.getElementById("signed-out-panel");
-const signedInPanel = document.getElementById("signed-in-panel");
-const loginPanel = document.getElementById("login-panel");
-const signupPanel = document.getElementById("signup-panel");
-const sessionEmail = document.getElementById("session-email");
-const loginForm = document.getElementById("login-form");
-const loginEmail = document.getElementById("login-email");
-const loginPassword = document.getElementById("login-password");
-const loginBtn = document.getElementById("login-btn");
-const loginError = document.getElementById("login-error");
-const signupForm = document.getElementById("signup-form");
-const signupName = document.getElementById("signup-name");
-const signupEmail = document.getElementById("signup-email");
-const signupPassword = document.getElementById("signup-password");
-const signupBtn = document.getElementById("signup-btn");
-const signupError = document.getElementById("signup-error");
-const signupMessage = document.getElementById("signup-message");
-const showSignupBtn = document.getElementById("show-signup-btn");
-const showLoginBtn = document.getElementById("show-login-btn");
-const logoutBtn = document.getElementById("logout-btn");
+const listSection = document.getElementById("list-section");
+const listTitle = document.getElementById("list-title");
+const listSubtitle = document.getElementById("list-subtitle");
+const newClaimLink = document.getElementById("new-claim-link");
+const claimsTable = document.getElementById("claims-table");
 
 const statusFilter = document.getElementById("status-filter");
 const searchInput = document.getElementById("search-input");
@@ -51,12 +36,26 @@ const pagination = document.getElementById("pagination");
 const previousPage = document.getElementById("previous-page");
 const nextPage = document.getElementById("next-page");
 const paginationLabel = document.getElementById("pagination-label");
-const roleLabel = document.getElementById("role-label");
-const newClaimLink = document.getElementById("new-claim-link");
 
 let currentPage = 1;
 let currentPageSize = 10;
 let currentTotal = 0;
+let categoriesLoaded = false;
+let pendingCategory = "";
+
+// Category choices come from the expense_policies table via the API.
+async function loadCategoryOptions() {
+  if (categoriesLoaded) return;
+  const policies = await listPolicies();
+  for (const policy of policies) {
+    const opt = document.createElement("option");
+    opt.value = policy.category;
+    opt.textContent = policy.category;
+    categoryFilter.appendChild(opt);
+  }
+  categoriesLoaded = true;
+  categoryFilter.value = pendingCategory;
+}
 
 function showBanner(message, type = "error") {
   listBanner.textContent = message;
@@ -69,29 +68,51 @@ function hideBanner() {
 }
 
 function renderAuthState() {
-  const session = getSession();
-  if (session?.access_token) {
-    signedOutPanel.hidden = true;
-    signedInPanel.hidden = false;
-    sessionEmail.textContent = session.user?.email || "Signed-in user";
-  } else {
-    signedOutPanel.hidden = false;
-    signedInPanel.hidden = true;
+  const signedIn = Boolean(getSession()?.access_token);
+  signedOutPanel.hidden = signedIn;
+  listSection.hidden = !signedIn;
+  for (const el of document.querySelectorAll("[data-signed-in-only]")) el.hidden = !signedIn;
+  if (!signedIn) hideUser();
+}
+
+function renderWorkspace(profile, session) {
+  const isReviewer = profile.role === "finance_reviewer";
+  showUser(profile, session.user?.email);
+  listTitle.textContent = isReviewer ? "Review queue" : "My claims";
+  listSubtitle.textContent = isReviewer
+    ? "Claims from all employees. Open a Submitted claim to approve or reject it."
+    : "Claims you have submitted. You can edit a claim until it is reviewed.";
+  newClaimLink.hidden = isReviewer;
+  claimsTable.classList.toggle("hide-owner", !isReviewer);
+  listSection.setAttribute(
+    "aria-label",
+    isReviewer ? "Reviewer claim queue" : "Employee claims workspace"
+  );
+  const emptyNewLink = emptyState.querySelector('a[href="create.html"]');
+  if (emptyNewLink) emptyNewLink.hidden = isReviewer;
+}
+
+function renderRows(claims) {
+  claimsTbody.innerHTML = "";
+  for (const claim of claims) {
+    const tr = document.createElement("tr");
+    const detailUrl = `detail.html?id=${encodeURIComponent(claim.id)}`;
+    const tripLabel = claim.trip_name || `${shortId(claim.trip_id)}…`;
+    const ownerLabel = claim.owner_name || `${shortId(claim.employee_id)}…`;
+
+    tr.innerHTML = `
+      <td class="col-claim">
+        <a class="row-link" href="${detailUrl}">${escapeHtml(claim.category)}</a>
+        <span class="cell-sub mono">${escapeHtml(shortId(claim.id))}</span>
+      </td>
+      <td class="col-trip" data-label="Trip">${escapeHtml(tripLabel)}</td>
+      <td class="col-owner" data-label="Employee">${escapeHtml(ownerLabel)}</td>
+      <td class="col-date" data-label="Date">${escapeHtml(formatDate(claim.expense_date))}</td>
+      <td class="col-amount align-right num">${escapeHtml(formatAmount(claim.amount))}</td>
+      <td class="col-status"><span class="badge badge-${escapeHtml(claim.status)}">${escapeHtml(claim.status)}</span></td>
+    `;
+    claimsTbody.appendChild(tr);
   }
-}
-
-function showLogin() {
-  loginPanel.hidden = false;
-  signupPanel.hidden = true;
-  loginError.textContent = "";
-  signupError.textContent = "";
-}
-
-function showSignup() {
-  loginPanel.hidden = true;
-  signupPanel.hidden = false;
-  loginError.textContent = "";
-  signupError.textContent = "";
 }
 
 async function loadClaims() {
@@ -105,26 +126,19 @@ async function loadClaims() {
     session = await restoreSession();
   } catch (err) {
     loadingState.hidden = true;
+    renderAuthState();
     showBanner(err.message || "Could not restore the session.", "error");
     return;
   }
   renderAuthState();
-  if (!session?.access_token) {
-    showBanner("Sign in with a practice account above to view your claims.", "info");
-    return;
-  }
+  if (!session?.access_token) return;
 
   loadingState.hidden = false;
   try {
     const profile = await getVerifiedProfile();
-    const isReviewer = profile.role === "finance_reviewer";
-    roleLabel.textContent = isReviewer ? "Finance Reviewer" : "Employee";
-    roleLabel.hidden = false;
-    newClaimLink.hidden = isReviewer;
-    document.querySelector("main.card").setAttribute(
-      "aria-label",
-      isReviewer ? "Reviewer claim queue" : "Employee claims workspace"
-    );
+    renderWorkspace(profile, session);
+    await loadCategoryOptions();
+
     const selectedStatus = statusFilter.value;
     const params = {
       search: searchInput.value.trim(),
@@ -137,15 +151,11 @@ async function loadClaims() {
       page: currentPage,
       page_size: currentPageSize,
     };
-    const [pageResult, trips] = await Promise.all([
-      listClaims(params),
-      listMyTrips(),
-    ]);
+    const pageResult = await listClaims(params);
     const claims = pageResult.items || [];
     currentTotal = pageResult.total || 0;
     currentPage = pageResult.page || 1;
     currentPageSize = pageResult.page_size || currentPageSize;
-    const tripMap = new Map(trips.map((t) => [t.id, t.name]));
 
     loadingState.hidden = true;
 
@@ -157,51 +167,42 @@ async function loadClaims() {
         dateToFilter.value ||
         searchInput.value.trim();
       emptyMessage.textContent = activeFilter
-        ? "No claims match the active search and filters."
-        : "No claims yet.";
+        ? "No claims match these filters."
+        : currentTotal > 0
+          ? "This page is empty."
+          : "No claims yet.";
       clearFilterBtn.hidden = !activeFilter;
-      const emptyNewLink = emptyState.querySelector('a[href="create.html"]');
-      if (emptyNewLink) emptyNewLink.hidden = isReviewer;
       emptyState.hidden = false;
+      if (currentTotal > 0) showPagination();
       return;
     }
 
-    claimsTbody.innerHTML = "";
-    for (const claim of claims) {
-      const tr = document.createElement("tr");
-      const shortId = `${claim.id.slice(0, 8)}...`;
-      const tripLabel = tripMap.get(claim.trip_id) || `${claim.trip_id.slice(0, 8)}...`;
-      const amountFormatted = Number(claim.amount).toFixed(2);
-
-      tr.innerHTML = `
-        <td><code>${shortId}</code></td>
-        <td>${escapeHtml(tripLabel)}</td>
-        <td>${escapeHtml(claim.category)}</td>
-        <td>Rs ${amountFormatted}</td>
-        <td><span class="badge badge-${escapeHtml(claim.status)}">${escapeHtml(claim.status)}</span></td>
-        <td><a href="detail.html?id=${encodeURIComponent(claim.id)}">View</a></td>
-      `;
-      claimsTbody.appendChild(tr);
-    }
+    renderRows(claims);
     tableWrap.hidden = false;
-    const first = (currentPage - 1) * currentPageSize + 1;
-    const last = Math.min(currentPage * currentPageSize, currentTotal);
-    paginationLabel.textContent =
-      `Page ${currentPage} · ${first}-${last} of ${currentTotal}`;
-    previousPage.disabled = currentPage <= 1;
-    nextPage.disabled = last >= currentTotal;
-    pagination.hidden = false;
+    showPagination();
   } catch (err) {
     loadingState.hidden = true;
     showBanner(err.message || "Could not load claims.", "error");
   }
 }
 
+function showPagination() {
+  const first = Math.min((currentPage - 1) * currentPageSize + 1, currentTotal);
+  const last = Math.min(currentPage * currentPageSize, currentTotal);
+  const pages = Math.max(1, Math.ceil(currentTotal / currentPageSize));
+  paginationLabel.textContent =
+    `${first}–${last} of ${currentTotal} · page ${currentPage} of ${pages}`;
+  previousPage.disabled = currentPage <= 1;
+  nextPage.disabled = last >= currentTotal;
+  pagination.hidden = false;
+}
+
 function syncControlsFromUrl() {
   const params = new URLSearchParams(window.location.search);
   searchInput.value = params.get("search") || "";
   statusFilter.value = params.get("status") || "";
-  categoryFilter.value = params.get("category") || "";
+  pendingCategory = params.get("category") || "";
+  categoryFilter.value = pendingCategory;
   dateFromFilter.value = params.get("date_from") || "";
   dateToFilter.value = params.get("date_to") || "";
   sortSelect.value = params.get("sort") || "created_at";
@@ -243,82 +244,7 @@ function clearAllFilters() {
   updateUrlAndLoad(true);
 }
 
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = String(text ?? "");
-  return div.innerHTML;
-}
-
-loginForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  loginError.textContent = "";
-  const email = loginEmail.value.trim();
-  const password = loginPassword.value;
-
-  if (!email || !password) {
-    loginError.textContent = "Enter both email and password.";
-    return;
-  }
-
-  loginBtn.disabled = true;
-  loginBtn.textContent = "Signing in...";
-  try {
-    await signInWithPassword(email, password);
-    loginPassword.value = "";
-    renderAuthState();
-    await loadClaims();
-  } catch (err) {
-    loginError.textContent = err.message || "Sign-in failed.";
-  } finally {
-    loginBtn.disabled = false;
-    loginBtn.textContent = "Sign In";
-  }
-});
-
-signupForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  signupError.textContent = "";
-  signupMessage.hidden = true;
-  const fullName = signupName.value.trim();
-  const email = signupEmail.value.trim();
-  const password = signupPassword.value;
-  if (!fullName || !email || password.length < 8) {
-    signupError.textContent = "Enter your name, a valid email, and a password of at least 8 characters.";
-    return;
-  }
-
-  signupBtn.disabled = true;
-  try {
-    const result = await signUpWithPassword(email, password, fullName);
-    signupPassword.value = "";
-    if (result.session) {
-      renderAuthState();
-      await loadClaims();
-    } else {
-      signupMessage.textContent = "Account created. Check your email to confirm the account, then sign in.";
-      signupMessage.hidden = false;
-      showLogin();
-      loginEmail.value = email;
-    }
-  } catch (err) {
-    signupError.textContent = err.message || "Account creation failed.";
-  } finally {
-    signupBtn.disabled = false;
-  }
-});
-
-showSignupBtn.addEventListener("click", showSignup);
-showLoginBtn.addEventListener("click", showLogin);
-
-logoutBtn.addEventListener("click", async () => {
-  try {
-    await signOut();
-  } catch (err) {
-    showBanner(err.message || "Signed out locally, but the server session could not be revoked.", "error");
-  }
-  renderAuthState();
-  await loadClaims();
-});
+bindSignOut(renderAuthState);
 
 statusFilter.addEventListener("change", () => updateUrlAndLoad(true));
 categoryFilter.addEventListener("change", () => updateUrlAndLoad(true));
@@ -335,9 +261,7 @@ searchInput.addEventListener("keydown", (event) => {
   }
 });
 refreshBtn.addEventListener("click", loadClaims);
-clearFilterBtn.addEventListener("click", () => {
-  clearAllFilters();
-});
+clearFilterBtn.addEventListener("click", clearAllFilters);
 clearFilterBtnTop.addEventListener("click", clearAllFilters);
 previousPage.addEventListener("click", () => {
   if (currentPage > 1) {
@@ -354,9 +278,4 @@ nextPage.addEventListener("click", () => {
 
 syncControlsFromUrl();
 window.addEventListener("auth:session-expired", renderAuthState);
-restoreSession()
-  .catch((err) => showBanner(err.message || "Could not restore the session.", "error"))
-  .finally(() => {
-    renderAuthState();
-    loadClaims();
-  });
+loadClaims();
