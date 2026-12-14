@@ -78,7 +78,8 @@ jobs:
 
       - name: Live Supabase suite (skips unless configured)
         working-directory: ${{ env.TESTS_DIR }}
-        run: python -m pytest tests/live -v -rs
+        # pytest exits 5 when the whole module skips itself (no test project configured).
+        run: python -m pytest tests/live -v -rs || [ $? -eq 5 ]
 
       - name: Upload failure traces and reports
         if: failure()
