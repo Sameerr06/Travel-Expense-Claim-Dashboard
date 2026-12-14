@@ -8,7 +8,7 @@ Full-stack application connecting the browser client (`frontend/client/`) to the
 - `frontend/client/` — Static browser client (`index.html`, `create.html`, `detail.html`, `styles.css`, `js/api.js`, `js/claims-list.js`, `js/claim-form.js`, `js/claim-detail.js`)
 - `supabase/migrations/` — Database migrations, including Day 14 RLS and Auth profile provisioning.
 - `.github/workflows/regression-tests.yml` — CI: lint, unit, API/database and browser regression tests on every push and pull request.
-- Automated tests and test evidence live on the `Analysis` branch under `Week 4/Day 16/` (see "Run the regression tests" below).
+- Automated tests and test evidence live on the `Analysis` branch under `Week 4/Day 16/` (`tests/` for the tests, `docs/evidence/` for the evidence; see "Run the regression tests" below).
 
 ## 1. Start the FastAPI Backend
 
@@ -57,10 +57,10 @@ The backend verifies tokens with Supabase Auth and uses each caller's JWT for da
 
 ## 4. Run the regression tests
 
-The tests live on the `Analysis` branch in `Week 4/Day 16/` and run against this checkout. They need no Supabase project or secret: each test uses a fresh throwaway database with fictional data. From a checkout of the `Analysis` branch:
+The tests live on the `Analysis` branch in `Week 4/Day 16/tests/` and run against this checkout. They need no Supabase project or secret: each test uses a fresh throwaway database with fictional data. From a checkout of the `Analysis` branch:
 
 ```powershell
-cd "Week 4/Day 16"
+cd "Week 4/Day 16/tests"
 pip install -r <this checkout>\backend\requirements.txt -r requirements-test.txt
 $env:TRAVEL_APP_ROOT = "<path to this checkout>"
 .\run-tests.ps1
@@ -69,14 +69,14 @@ $env:TRAVEL_APP_ROOT = "<path to this checkout>"
 `run-tests.ps1` runs, in order and stopping at the first failure:
 
 ```powershell
-python -m ruff check tests "$env:TRAVEL_APP_ROOT\backend\app"
-python -m pytest tests/unit -v
-python -m pytest tests/integration -v
-python -m pytest tests/browser -v
-python -m pytest tests/live -v -rs
+python -m ruff check . "$env:TRAVEL_APP_ROOT\backend\app"
+python -m pytest unit -v
+python -m pytest integration -v
+python -m pytest browser -v
+python -m pytest live -v -rs
 ```
 
-The browser suite uses Microsoft Edge on Windows, or Chromium after `python -m playwright install chromium`. The `tests/live` suite runs only against a dedicated test Supabase project; see `Week 4/Day 16/docs/test-environment.md`. GitHub Actions runs the same checks through `.github/workflows/regression-tests.yml`.
+The browser suite uses Microsoft Edge on Windows, or Chromium after `python -m playwright install chromium`. The `live` suite runs only against a dedicated test Supabase project; see `Week 4/Day 16/docs/evidence/test-environment.md`. GitHub Actions runs the same checks through `.github/workflows/regression-tests.yml`.
 
 ## Day 15 role-aware workflow
 

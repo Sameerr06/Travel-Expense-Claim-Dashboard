@@ -1,8 +1,8 @@
 # Day 16 regression checks for the Travel & Expense Review System.
 #
 # The master copy is kept with the tests on the Analysis branch
-# (Week 4/Day 16/ci/regression-tests.yml). The tests live on the Analysis
-# branch (Week 4/Day 16), so the job checks out both branches.
+# (Week 4/Day 16/tests/ci/regression-tests.yml). The tests live on the Analysis
+# branch (Week 4/Day 16/tests), so the job checks out both branches.
 #
 # No secrets are needed: every required suite runs against a throwaway SQLite
 # database and a fake sign-in endpoint with fictional data. The opt-in live
@@ -32,7 +32,7 @@ jobs:
     env:
       TRAVEL_APP_ROOT: ${{ github.workspace }}/app
       PLAYWRIGHT_CHANNEL: ""   # bundled Chromium on the runner
-      TESTS_DIR: analysis/Week 4/Day 16
+      TESTS_DIR: analysis/Week 4/Day 16/tests
     steps:
       - name: Check out application code
         uses: actions/checkout@v4
@@ -59,27 +59,27 @@ jobs:
 
       - name: Lint (ruff)
         working-directory: ${{ env.TESTS_DIR }}
-        run: ruff check --output-format=github tests "$(ls -d "$TRAVEL_APP_ROOT"/[Bb]ackend)/app"
+        run: ruff check --output-format=github . "$(ls -d "$TRAVEL_APP_ROOT"/[Bb]ackend)/app"
 
       - name: Unit tests (domain rules)
         working-directory: ${{ env.TESTS_DIR }}
-        run: python -m pytest tests/unit -v --junitxml=test-results/unit.xml
+        run: python -m pytest unit -v --junitxml=test-results/unit.xml
 
       - name: API and database tests
         working-directory: ${{ env.TESTS_DIR }}
-        run: python -m pytest tests/integration -v --junitxml=test-results/integration.xml
+        run: python -m pytest integration -v --junitxml=test-results/integration.xml
 
       - name: Install browser for Playwright
         run: python -m playwright install --with-deps chromium
 
       - name: Browser journey
         working-directory: ${{ env.TESTS_DIR }}
-        run: python -m pytest tests/browser -v --junitxml=test-results/browser.xml
+        run: python -m pytest browser -v --junitxml=test-results/browser.xml
 
       - name: Live Supabase suite (skips unless configured)
         working-directory: ${{ env.TESTS_DIR }}
         # pytest exits 5 when the whole module skips itself (no test project configured).
-        run: python -m pytest tests/live -v -rs || [ $? -eq 5 ]
+        run: python -m pytest live -v -rs || [ $? -eq 5 ]
 
       - name: Upload failure traces and reports
         if: failure()
