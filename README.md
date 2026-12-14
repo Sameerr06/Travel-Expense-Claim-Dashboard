@@ -10,6 +10,16 @@ Full-stack application connecting the browser client (`frontend/client/`) to the
 - `.github/workflows/regression-tests.yml` — CI: lint, unit, API/database and browser regression tests on every push and pull request.
 - Automated tests and test evidence live on the `Analysis` branch under `Week 4/Day 16/` (`tests/` for the tests, `docs/evidence/` for the evidence; see "Run the regression tests" below).
 
+## Quick start
+
+After the one-time setup in sections 1 and 2 (virtual environment, `backend/.env`, `frontend/client/config.js`), start both parts with one command from the project root:
+
+```powershell
+.\start-dev.ps1
+```
+
+It opens the backend (port 3001) and the frontend (port 5500) in separate windows and opens `http://127.0.0.1:5500/index.html` once the backend is ready. Close the two windows to stop. Add `-NoBrowser` to skip opening the browser.
+
 ## 1. Start the FastAPI Backend
 
 From `backend/`:
