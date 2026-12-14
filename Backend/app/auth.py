@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 import httpx
-from fastapi import Depends, Header
+from fastapi import Header
 from supabase import Client
 from supabase_auth.errors import (
     AuthApiError,

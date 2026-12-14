@@ -7,8 +7,8 @@ Full-stack application connecting the browser client (`frontend/client/`) to the
 - `backend/` — FastAPI service (`app/main.py`, `auth.py`, `routers/claims.py`, `routers/meta.py`, `services/`, `rules/`, `data/`)
 - `frontend/client/` — Static browser client (`index.html`, `create.html`, `detail.html`, `styles.css`, `js/api.js`, `js/claims-list.js`, `js/claim-form.js`, `js/claim-detail.js`)
 - `supabase/migrations/` — Database migrations, including Day 14 RLS and Auth profile provisioning.
-- `tests/` — Automated backend auth tests and authorization evidence matrices.
-- `docs/` — Day 14 technical notes and manual RLS test instructions.
+- `.github/workflows/regression-tests.yml` — CI: lint, unit, API/database and browser regression tests on every push and pull request.
+- Automated tests and test evidence live on the `Analysis` branch under `Week 4/Day 16/` (see "Run the regression tests" below).
 
 ## 1. Start the FastAPI Backend
 
@@ -49,19 +49,34 @@ For a live test:
 
 The SQL script is one-time setup, not an application migration. Do not run it in a different project or more than once.
 
-## 3. Apply the database migrations and run tests
+## 3. Apply the database migrations
 
 For a new project, apply migrations in numerical order (`0002` before `0003`, then `0004`, then `0005`). The configured Supabase project has both `0003_day14_auth_rls.sql` and `0004_employee_only_claim_writes.sql` applied. Migration `0004` restricts claim inserts and edits to employee profiles. Migration `0005_claim_display_names.sql` adds two read-only functions that return trip, owner and reviewer names for claims the caller can already see; until it is applied, the pages show IDs in place of names. Do not apply `0002_review_claim_rpc.sql` after `0003`: it reinstates the older RPC that trusts a caller-supplied reviewer ID. Migration `0003` also adds the review-history columns if they are missing.
 
 The backend verifies tokens with Supabase Auth and uses each caller's JWT for data queries; it does not need a service-role key.
 
-From the project root (`Travel &Expense Review System/`):
+## 4. Run the regression tests
+
+The tests live on the `Analysis` branch in `Week 4/Day 16/` and run against this checkout. They need no Supabase project or secret: each test uses a fresh throwaway database with fictional data. From a checkout of the `Analysis` branch:
 
 ```powershell
-python -m unittest discover -s tests -v
+cd "Week 4/Day 16"
+pip install -r <this checkout>\backend\requirements.txt -r requirements-test.txt
+$env:TRAVEL_APP_ROOT = "<path to this checkout>"
+.\run-tests.ps1
 ```
 
-The test and evidence records under `tests/` and `docs/` include checks that still need to be run against the configured Supabase project with fictional accounts.
+`run-tests.ps1` runs, in order and stopping at the first failure:
+
+```powershell
+python -m ruff check tests "$env:TRAVEL_APP_ROOT\backend\app"
+python -m pytest tests/unit -v
+python -m pytest tests/integration -v
+python -m pytest tests/browser -v
+python -m pytest tests/live -v -rs
+```
+
+The browser suite uses Microsoft Edge on Windows, or Chromium after `python -m playwright install chromium`. The `tests/live` suite runs only against a dedicated test Supabase project; see `Week 4/Day 16/docs/test-environment.md`. GitHub Actions runs the same checks through `.github/workflows/regression-tests.yml`.
 
 ## Day 15 role-aware workflow
 
@@ -69,4 +84,4 @@ The browser loads the verified profile from `GET /api/me` and presents separate 
 
 The review action is available on claim detail only for a `finance_reviewer` viewing another user's `Submitted` claim. The API re-checks role and state, while the Supabase RPC performs the atomic status/history update. Rejected actions leave the claim status and review-history count unchanged.
 
-Day 15 evidence templates are maintained under `docs/`; automated workflow checks are under `tests/`.
+Day 15 evidence is kept on the `Analysis` branch; the Day 16 regression tests cover this workflow.
