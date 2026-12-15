@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <a class="skip-link" href="#list-section">Skip to main content</a>
   <header class="appbar">
     <div class="appbar-inner">
       <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">TE</span>Travel &amp; Expense</a>
@@ -24,7 +25,7 @@
     </div>
   </header>
 
-  <section id="signed-out-panel" class="auth-wrap" style="max-width: 640px;" aria-label="Choose how to sign in" hidden>
+  <section id="signed-out-panel" tabindex="-1" class="auth-wrap" style="max-width: 640px;" aria-label="Choose how to sign in" hidden>
     <div class="page-header" style="justify-content: center; text-align: center;">
       <div>
         <h1>Welcome</h1>
@@ -43,7 +44,7 @@
     </div>
   </section>
 
-  <main id="list-section" class="page" hidden>
+  <main id="list-section" tabindex="-1" class="page" hidden>
     <div class="page-header">
       <div>
         <h1 id="list-title">Claims</h1>
@@ -52,7 +53,11 @@
       <a href="create.html" id="new-claim-link" class="btn" hidden>+ New claim</a>
     </div>
 
-    <section class="card" aria-label="Search and filters">
+    <section class="card filter-card" aria-label="Search and filters">
+      <button type="button" id="filters-toggle" class="btn-secondary filters-toggle" aria-expanded="false" aria-controls="filters-body">
+        <span id="filters-toggle-text">Show search and filters</span>
+      </button>
+      <div id="filters-body" class="filters-body">
       <div class="filters">
         <div class="field field-search">
           <label for="search-input">Search</label>
@@ -111,6 +116,7 @@
         <div class="spacer"></div>
         <button type="button" id="clear-filter-btn-top" class="btn-ghost">Clear all</button>
         <button type="button" id="refresh-btn" class="btn-secondary">Refresh</button>
+      </div>
       </div>
     </section>
 

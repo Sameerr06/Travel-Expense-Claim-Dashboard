@@ -8,7 +8,7 @@ import {
   getVerifiedProfile,
 } from "./api.js";
 import { formatAmount } from "./format.js";
-import { bindSignOut, showUser } from "./shell.js";
+import { bindSignOut, setFlash, showUser } from "./shell.js";
 
 const params = new URLSearchParams(window.location.search);
 const editClaimId = params.get("id");
@@ -37,9 +37,9 @@ const fieldLabels = {
   trip_id: "Trip",
   category: "Category",
   amount: "Amount",
-  expense_date: "Expense Date",
+  expense_date: "Expense date",
   description: "Description",
-  receipt_path: "Receipt Path",
+  receipt_path: "Receipt path",
 };
 
 let isSubmitting = false;
@@ -107,19 +107,19 @@ function validateClientSide() {
     errors.push({ fieldName: "category", message: "Please select a category." });
   }
 
-  const rawAmount = fields.amount.value.trim();
-  const parsedAmount = Number(rawAmount);
-  if (!rawAmount || Number.isNaN(parsedAmount)) {
-    errors.push({ fieldName: "amount", message: "Amount must be a number." });
-  } else if (parsedAmount <= 0) {
-    errors.push({ fieldName: "amount", message: "Amount must be greater than 0." });
-  }
-
+  // Checks run in on-screen order, so the summary and the first focused field match the layout.
   if (!fields.expense_date.value.trim()) {
     errors.push({ fieldName: "expense_date", message: "Expense date is required." });
   }
-  if (!fields.description.value.trim()) {
-    errors.push({ fieldName: "description", message: "Description is required." });
+
+  const rawAmount = fields.amount.value.trim();
+  const parsedAmount = Number(rawAmount);
+  if (!rawAmount) {
+    errors.push({ fieldName: "amount", message: "Amount is required." });
+  } else if (Number.isNaN(parsedAmount)) {
+    errors.push({ fieldName: "amount", message: "Amount must be a number." });
+  } else if (parsedAmount <= 0) {
+    errors.push({ fieldName: "amount", message: "Amount must be greater than 0." });
   }
 
   const receipt = fields.receipt_path.value.trim().replaceAll("\\", "/");
@@ -128,6 +128,10 @@ function validateClientSide() {
       fieldName: "receipt_path",
       message: "Use a relative receipt path without '..'.",
     });
+  }
+
+  if (!fields.description.value.trim()) {
+    errors.push({ fieldName: "description", message: "Description is required." });
   }
 
   if (errors.length > 0) {
@@ -256,7 +260,7 @@ claimForm.addEventListener("submit", async (e) => {
       ? await updateClaim(editClaimId, payload)
       : await createClaim(payload);
 
-    showBanner("Claim saved! Opening detail view...", "success");
+    setFlash(editClaimId ? "Changes saved." : "Claim submitted for review.");
     window.location.href = `detail.html?id=${encodeURIComponent(saved.id)}`;
   } catch (err) {
     if (err.field && fields[err.field]) {

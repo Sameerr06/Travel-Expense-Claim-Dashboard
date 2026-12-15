@@ -1,9 +1,10 @@
 """FastAPI application entrypoint — Travel & Expense Review System."""
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
 from .config import get_settings
 from .errors import AppError
@@ -15,12 +16,15 @@ settings = get_settings()
 app = FastAPI(title="Travel & Expense Review API", version="0.1.0")
 
 default_origins = ["http://127.0.0.1:5500", "http://localhost:5500"]
+# The browser sends the session as a bearer header, never as a cookie, so
+# credentialed CORS is not needed. Only the methods and headers the frontend
+# uses are allowed.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins or default_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
@@ -37,7 +41,10 @@ async def handle_validation_error(
     """Convert Pydantic/FastAPI validation errors into the standard 400 envelope."""
     first = exc.errors()[0] if exc.errors() else {}
     loc = first.get("loc", ())
-    field = str(loc[-1]) if loc and loc[-1] != "body" else None
+    # Only name a field for a real field name; a malformed JSON body reports a
+    # character position (an int) instead, which would mislead the client.
+    last = loc[-1] if loc else None
+    field = last if isinstance(last, str) and last != "body" else None
     message = first.get("msg", "Invalid request payload")
     return JSONResponse(
         status_code=400,
@@ -53,7 +60,7 @@ async def handle_validation_error(
 
 @app.exception_handler(HTTPException)
 async def handle_http_error(_request: Request, exc: HTTPException) -> JSONResponse:
-    """Normalize FastAPI HTTPException responses."""
+    """Normalize HTTP errors, including Starlette's own 404/405, to the envelope."""
     return JSONResponse(
         status_code=exc.status_code,
         content={

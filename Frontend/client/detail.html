@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="appbar">
     <div class="appbar-inner">
       <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">TE</span>Travel &amp; Expense</a>
@@ -24,10 +25,11 @@
     </div>
   </header>
 
-  <main class="page">
+  <main id="main-content" tabindex="-1" class="page">
     <a href="index.html" class="back-link">← All claims</a>
 
     <div id="detail-banner" class="banner" hidden role="alert"></div>
+    <div id="detail-status" class="banner banner-success" hidden role="status"></div>
     <div id="detail-loading" class="card muted" hidden>Loading claim…</div>
 
     <section id="not-found-card" class="card list-state" hidden>

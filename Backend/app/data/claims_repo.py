@@ -116,6 +116,10 @@ class ClaimsRepository:
                 .replace("%", "\\%")
                 .replace("_", "\\_")
                 .replace(",", " ")
+                # Characters with meaning in PostgREST's or=() filter syntax.
+                .replace("(", " ")
+                .replace(")", " ")
+                .replace('"', " ")
             )
             query = query.or_(
                 f"category.ilike.%{safe_search}%,description.ilike.%{safe_search}%"

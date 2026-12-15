@@ -78,6 +78,36 @@ code,
   white-space: nowrap;
 }
 
+/* ---------- Skip link and focus targets ---------- */
+
+/* Keep focused fields and anchors clear of the sticky app bar. */
+html {
+  scroll-padding-top: 5rem;
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: -4rem;
+  z-index: 20;
+  padding: 0.6rem 1rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid currentColor;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+/* Landmarks that receive focus from the skip link need no ring of their own. */
+main:focus,
+#signed-out-panel:focus {
+  outline: none;
+}
+
 /* ---------- App bar ---------- */
 
 .appbar {
@@ -704,6 +734,11 @@ button.link-button:hover:not(:disabled) {
   flex: 1;
 }
 
+/* Only phones show the toggle; elsewhere the filters are always open. */
+.filters-toggle {
+  display: none;
+}
+
 .list-state {
   padding: 2.5rem 1.25rem;
   text-align: center;
@@ -981,11 +1016,53 @@ tbody tr:last-child td {
   .detail-layout {
     grid-template-columns: 1fr;
   }
+
+  /* One column: details, then the amount and the action (edit or decision),
+     then the history, so the main action is not left at the very bottom. */
+  .detail-layout > div:first-child {
+    display: contents;
+  }
+
+  .detail-layout > div:first-child > section:first-child {
+    order: 1;
+  }
+
+  .detail-layout > aside {
+    order: 2;
+  }
+
+  #history-card {
+    order: 3;
+  }
 }
 
 @media (max-width: 640px) {
   body {
     font-size: 14.5px;
+  }
+
+  /* A sticky three-row header would cover almost a fifth of a phone screen. */
+  .appbar {
+    position: static;
+  }
+
+  /* The header no longer sticks, but keep a field's label in view when it gets focus. */
+  html {
+    scroll-padding-top: 3rem;
+  }
+
+  .filters-toggle {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .filters-body:not(.is-open) {
+    display: none;
+  }
+
+  .filters-body.is-open {
+    margin-top: 0.9rem;
   }
 
   .appbar-inner {
@@ -1094,8 +1171,9 @@ tbody tr:last-child td {
     justify-content: center;
   }
 
+  /* Same order on screen as in the tab order. */
   .form-actions {
-    flex-direction: column-reverse;
+    flex-direction: column;
   }
 
   .form-actions .btn,

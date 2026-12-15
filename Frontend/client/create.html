@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="appbar">
     <div class="appbar-inner">
       <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">TE</span>Travel &amp; Expense</a>
@@ -24,7 +25,7 @@
     </div>
   </header>
 
-  <main class="page page-narrow">
+  <main id="main-content" tabindex="-1" class="page page-narrow">
     <a href="index.html" id="back-link" class="back-link">← All claims</a>
 
     <div class="page-header">
@@ -49,7 +50,7 @@
           <select id="trip_id" name="trip_id" required aria-required="true" aria-describedby="error-trip_id">
             <option value="">Select a trip…</option>
           </select>
-          <div id="error-trip_id" class="field-error" aria-live="polite"></div>
+          <div id="error-trip_id" class="field-error"></div>
         </div>
 
         <div class="field">
@@ -58,13 +59,13 @@
             <option value="">Select a category…</option>
           </select>
           <div id="category-hint" class="hint">Each category shows its claim limit.</div>
-          <div id="error-category" class="field-error" aria-live="polite"></div>
+          <div id="error-category" class="field-error"></div>
         </div>
 
         <div class="field">
           <label for="expense_date">Expense date</label>
           <input id="expense_date" name="expense_date" type="date" required aria-required="true" aria-describedby="error-expense_date" />
-          <div id="error-expense_date" class="field-error" aria-live="polite"></div>
+          <div id="error-expense_date" class="field-error"></div>
         </div>
 
         <div class="field">
@@ -73,20 +74,20 @@
             <span aria-hidden="true">Rs</span>
             <input id="amount" name="amount" type="text" inputmode="decimal" placeholder="1200.00" required aria-required="true" aria-describedby="error-amount" />
           </div>
-          <div id="error-amount" class="field-error" aria-live="polite"></div>
+          <div id="error-amount" class="field-error"></div>
         </div>
 
         <div class="field">
           <label for="receipt_path">Receipt path <span class="muted" style="font-weight: 400;">(optional)</span></label>
           <input id="receipt_path" name="receipt_path" type="text" placeholder="receipts/c-new.jpg" aria-describedby="receipt-hint error-receipt_path" />
           <div id="receipt-hint" class="hint">Claims without a receipt can't be approved.</div>
-          <div id="error-receipt_path" class="field-error" aria-live="polite"></div>
+          <div id="error-receipt_path" class="field-error"></div>
         </div>
 
         <div class="field span-2">
           <label for="description">Description</label>
           <textarea id="description" name="description" rows="3" maxlength="500" placeholder="Team lunch during client visit" required aria-required="true" aria-describedby="error-description"></textarea>
-          <div id="error-description" class="field-error" aria-live="polite"></div>
+          <div id="error-description" class="field-error"></div>
         </div>
       </div>
 

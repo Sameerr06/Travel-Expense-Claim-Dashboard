@@ -5,12 +5,13 @@ import {
   reviewClaim,
 } from "./api.js";
 import { escapeHtml, formatAmount, formatDate, formatDateTime } from "./format.js";
-import { bindSignOut, showUser } from "./shell.js";
+import { announceStatus, bindSignOut, setFlash, showUser, takeFlash } from "./shell.js";
 
 const params = new URLSearchParams(window.location.search);
 const claimId = params.get("id");
 
 const detailBanner = document.getElementById("detail-banner");
+const detailStatus = document.getElementById("detail-status");
 const detailLoading = document.getElementById("detail-loading");
 const notFoundCard = document.getElementById("not-found-card");
 const detailCard = document.getElementById("detail-card");
@@ -151,6 +152,11 @@ async function loadDetail() {
     }
 
     renderHistory(claim.reviews || []);
+
+    // After a save or a review decision the page reloads; say what happened and
+    // start keyboard focus at the result instead of the top of the page.
+    const flash = takeFlash();
+    if (flash) announceStatus(detailStatus, flash);
   } catch (err) {
     detailLoading.hidden = true;
     if (err.status === 404 || err.status === 400) {
@@ -164,9 +170,11 @@ async function loadDetail() {
 reviewForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   reviewError.textContent = "";
+  reviewComment.removeAttribute("aria-invalid");
   const decision = reviewForm.querySelector('input[name="decision"]:checked')?.value;
   if (!decision) {
     reviewError.textContent = "Choose Approve or Reject.";
+    reviewForm.querySelector('input[name="decision"]').focus();
     return;
   }
 
@@ -177,14 +185,20 @@ reviewForm.addEventListener("submit", async (event) => {
       decision,
       comment: reviewComment.value.trim() || null,
     });
-    showBanner("Decision saved. Reloading the claim…", "success");
+    setFlash(decision === "Approved" ? "Claim approved." : "Claim rejected.");
     window.location.reload();
   } catch (err) {
     reviewError.textContent = err.message || "Review could not be saved.";
-    if (err.field === "comment") reviewComment.focus();
+    if (err.field === "comment") {
+      reviewComment.setAttribute("aria-invalid", "true");
+      reviewComment.focus();
+    }
   } finally {
     reviewSubmitBtn.disabled = false;
     reviewSubmitBtn.textContent = "Submit decision";
+    // Disabling the button during the request drops keyboard focus to the page;
+    // put it back so the user continues next to the error message.
+    if (document.activeElement === document.body) reviewSubmitBtn.focus();
   }
 });
 

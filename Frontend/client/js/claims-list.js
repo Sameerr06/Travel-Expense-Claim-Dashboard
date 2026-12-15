@@ -36,6 +36,9 @@ const pagination = document.getElementById("pagination");
 const previousPage = document.getElementById("previous-page");
 const nextPage = document.getElementById("next-page");
 const paginationLabel = document.getElementById("pagination-label");
+const filtersToggle = document.getElementById("filters-toggle");
+const filtersToggleText = document.getElementById("filters-toggle-text");
+const filtersBody = document.getElementById("filters-body");
 
 let currentPage = 1;
 let currentPageSize = 10;
@@ -71,6 +74,8 @@ function renderAuthState() {
   const signedIn = Boolean(getSession()?.access_token);
   signedOutPanel.hidden = signedIn;
   listSection.hidden = !signedIn;
+  // The skip link jumps to whichever main area is showing.
+  document.querySelector(".skip-link").href = signedIn ? "#list-section" : "#signed-out-panel";
   for (const el of document.querySelectorAll("[data-signed-in-only]")) el.hidden = !signedIn;
   if (!signedIn) hideUser();
 }
@@ -229,7 +234,18 @@ function updateUrlAndLoad(resetPage = true) {
 
   const query = params.toString();
   history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
+  updateFiltersToggle();
   loadClaims();
+}
+
+// Phones show the filters behind a toggle (CSS hides the toggle on wider screens).
+function updateFiltersToggle() {
+  const active = [searchInput.value.trim(), statusFilter.value, categoryFilter.value,
+    dateFromFilter.value, dateToFilter.value].filter(Boolean).length;
+  const open = filtersBody.classList.contains("is-open");
+  filtersToggle.setAttribute("aria-expanded", String(open));
+  filtersToggleText.textContent = `${open ? "Hide" : "Show"} search and filters`
+    + (active ? ` (${active} active)` : "");
 }
 
 function clearAllFilters() {
@@ -276,6 +292,12 @@ nextPage.addEventListener("click", () => {
   }
 });
 
+filtersToggle.addEventListener("click", () => {
+  filtersBody.classList.toggle("is-open");
+  updateFiltersToggle();
+});
+
 syncControlsFromUrl();
+updateFiltersToggle();
 window.addEventListener("auth:session-expired", renderAuthState);
 loadClaims();
