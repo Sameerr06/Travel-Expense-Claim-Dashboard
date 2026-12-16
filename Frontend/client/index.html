@@ -63,10 +63,10 @@
           <label for="search-input">Search</label>
           <input id="search-input" type="search" maxlength="100" placeholder="Category or description" />
         </div>
-        <div class="field">
+        <div class="field field-status">
           <label for="status-filter">Status</label>
           <select id="status-filter">
-            <option value="">All statuses</option>
+            <option value="" data-label="All">All statuses</option>
             <option value="Submitted">Submitted</option>
             <option value="Approved">Approved</option>
             <option value="Rejected">Rejected</option>
@@ -98,14 +98,14 @@
             <option value="id">Claim ID</option>
           </select>
         </div>
-        <div class="field" style="min-width: 200px;">
+        <div class="field">
           <label for="direction-select">Order</label>
           <select id="direction-select">
-            <option value="desc">Newest / highest first</option>
-            <option value="asc">Oldest / lowest first</option>
+            <option value="desc" data-label="Newest / highest">Newest / highest first</option>
+            <option value="asc" data-label="Oldest / lowest">Oldest / lowest first</option>
           </select>
         </div>
-        <div class="field" style="min-width: 100px;">
+        <div class="field">
           <label for="page-size-select">Per page</label>
           <select id="page-size-select">
             <option value="10">10</option>
@@ -158,5 +158,6 @@
   </main>
 
   <script type="module" src="js/claims-list.js"></script>
+  <script type="module" src="js/effects.js"></script>
 </body>
 </html>

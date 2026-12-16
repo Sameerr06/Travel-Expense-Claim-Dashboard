@@ -119,9 +119,7 @@ main:focus,
 }
 
 .appbar-inner {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 0.7rem 1.25rem;
+  padding: 0.7rem clamp(1.25rem, 3vw, 2.5rem);
   display: flex;
   align-items: center;
   gap: 1.5rem;
@@ -205,13 +203,7 @@ main:focus,
 /* ---------- Page layout ---------- */
 
 .page {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 1.75rem 1.25rem 3rem;
-}
-
-.page-narrow {
-  max-width: 760px;
+  padding: 1.75rem clamp(1.25rem, 3vw, 2.5rem) 3rem;
 }
 
 .page-header {
@@ -706,7 +698,7 @@ button.link-button:hover:not(:disabled) {
 
 .filters {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+  grid-template-columns: minmax(0, 2fr) auto repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
   align-items: end;
 }
@@ -732,6 +724,105 @@ button.link-button:hover:not(:disabled) {
 
 .filters-secondary .spacer {
   flex: 1;
+}
+
+/* ---------- Segmented control (Status, Order, Per page) ---------- */
+
+.segment {
+  --seg-inset: 4px;
+  --seg-thumb-radius: 7px;
+  --seg-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: 100%;
+  height: 42px;
+  padding: var(--seg-inset);
+  border-radius: var(--radius);
+  background: #e9edf3;
+  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.06), inset 0 0 0 1px var(--border);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.segment__item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 100%;
+  margin: 0;
+  padding: 0 min(15px, max(6px, 5vw - 7px));
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--seg-thumb-radius);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color 160ms ease, transform 160ms var(--seg-ease-out);
+}
+
+.segment__item[aria-checked="true"] {
+  cursor: grab;
+}
+
+.segment[data-held],
+.segment[data-held] .segment__item {
+  cursor: grabbing;
+}
+
+.segment__item[data-pressed] {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .segment__item[aria-checked="false"]:hover {
+    color: var(--text);
+  }
+}
+
+.segment__item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.segment__thumb {
+  position: absolute;
+  inset: var(--seg-inset);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-radius: var(--seg-thumb-radius);
+  background: var(--surface);
+  color: var(--primary);
+  pointer-events: none;
+}
+
+.segment__copy {
+  color: inherit;
+  cursor: default;
+}
+
+.filters-secondary .field:has(.segment) {
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segment__item {
+    transition: color 160ms ease;
+  }
 }
 
 /* Only phones show the toggle; elsewhere the filters are always open. */
@@ -1179,5 +1270,244 @@ tbody tr:last-child td {
   .form-actions .btn,
   .form-actions button {
     width: 100%;
+  }
+}
+
+/* ---------- Effects (js/effects.js): decorative only ---------- */
+
+:root {
+  --fx-spark: var(--primary);
+  --fx-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Aurora: slow, soft colour fields behind everything. */
+.fx-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fx-aurora span {
+  position: absolute;
+  width: 55vmax;
+  height: 55vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.28;
+  animation: fx-drift 26s ease-in-out infinite alternate;
+}
+
+.fx-aurora span:nth-child(1) { top: -25vmax; left: -15vmax; background: #9db7ff; }
+.fx-aurora span:nth-child(2) { top: -20vmax; right: -20vmax; background: #b9e6ff; animation-duration: 32s; animation-delay: -8s; }
+.fx-aurora span:nth-child(3) { bottom: -30vmax; left: 25vw; background: #d4c7ff; animation-duration: 38s; animation-delay: -16s; }
+
+@keyframes fx-drift {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(6vmax, 4vmax) scale(1.12); }
+}
+
+body {
+  background: transparent;
+}
+
+html {
+  background: var(--bg);
+}
+
+/* Click sparks are drawn on this canvas. */
+.fx-sparks {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 50;
+  pointer-events: none;
+}
+
+/* Buttons: lift on hover, press down on click, magnet offset, shine sweep. */
+.btn,
+button {
+  position: relative;
+  overflow: hidden;
+  transform: translate(var(--fx-mx, 0), var(--fx-my, 0)) scale(var(--fx-press, 1));
+  transition:
+    transform 220ms var(--fx-ease),
+    box-shadow 220ms var(--fx-ease),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.btn:not(.btn-secondary):not(.btn-ghost),
+button:not(.btn-secondary):not(.btn-ghost):not(.link-button):not(.segment__item) {
+  background-image: linear-gradient(135deg, #3b6cf0 0%, var(--primary) 55%, #1f46c0 100%);
+  box-shadow: 0 1px 2px rgba(36, 83, 214, 0.25), 0 4px 14px -4px rgba(36, 83, 214, 0.45);
+}
+
+.btn:not(.btn-secondary):not(.btn-ghost):hover,
+button:not(.btn-secondary):not(.btn-ghost):not(.link-button):not(.segment__item):hover:not(:disabled) {
+  box-shadow: 0 2px 4px rgba(36, 83, 214, 0.25), 0 10px 24px -6px rgba(36, 83, 214, 0.55);
+}
+
+.btn:not(.btn-secondary):not(.btn-ghost)::after,
+button:not(.btn-secondary):not(.btn-ghost):not(.link-button):not(.segment__item)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+
+.btn:not(.btn-secondary):not(.btn-ghost):hover::after,
+button:not(.btn-secondary):not(.btn-ghost):not(.link-button):not(.segment__item):hover:not(:disabled)::after {
+  transform: translateX(120%);
+  transition: transform 700ms var(--fx-ease);
+}
+
+.btn-secondary:hover,
+button.btn-secondary:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+  box-shadow: 0 4px 14px -6px rgba(36, 83, 214, 0.35);
+}
+
+.btn:active,
+button:active:not(:disabled) {
+  --fx-press: 0.96;
+  transition-duration: 80ms;
+}
+
+.segment__item {
+  overflow: hidden;
+  transform: none;
+}
+
+.segment__item[data-pressed] {
+  transform: scale(0.96);
+}
+
+/* Spotlight cards: a soft light follows the pointer. */
+.card,
+.role-choice a {
+  position: relative;
+  transition: box-shadow 260ms var(--fx-ease), border-color 260ms var(--fx-ease), transform 260ms var(--fx-ease);
+}
+
+.card::before,
+.role-choice a::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(420px circle at var(--fx-x, 50%) var(--fx-y, 0%), rgba(36, 83, 214, 0.07), transparent 60%);
+  opacity: 0;
+  transition: opacity 300ms ease;
+  pointer-events: none;
+}
+
+.card:hover::before,
+.role-choice a:hover::before {
+  opacity: 1;
+}
+
+.card:hover {
+  box-shadow: var(--shadow-lg);
+}
+
+/* Sign-in choice cards: 3D tilt and a gradient edge. */
+.role-choice {
+  perspective: 900px;
+}
+
+.role-choice a {
+  transform: rotateX(var(--fx-rx, 0deg)) rotateY(var(--fx-ry, 0deg));
+  transform-style: preserve-3d;
+}
+
+.role-choice a:hover {
+  transform: rotateX(var(--fx-rx, 0deg)) rotateY(var(--fx-ry, 0deg)) translateY(-3px);
+  box-shadow: 0 18px 40px -16px rgba(36, 83, 214, 0.4);
+}
+
+/* Headings and page content ease in. */
+.fx-ready h1 {
+  animation: fx-blur-in 700ms var(--fx-ease) both;
+}
+
+.fx-ready .page > *,
+.fx-ready .auth-wrap > * {
+  animation: fx-rise 520ms var(--fx-ease) both;
+}
+
+.fx-ready .page > :nth-child(2),
+.fx-ready .auth-wrap > :nth-child(2) { animation-delay: 60ms; }
+.fx-ready .page > :nth-child(3),
+.fx-ready .auth-wrap > :nth-child(3) { animation-delay: 120ms; }
+.fx-ready .page > :nth-child(n + 4) { animation-delay: 180ms; }
+
+@keyframes fx-blur-in {
+  from { opacity: 0; filter: blur(8px); transform: translateY(6px); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+
+@keyframes fx-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Animated list: rows rise in one after another. */
+.fx-rise {
+  animation: fx-rise 420ms var(--fx-ease) both;
+  animation-delay: calc(var(--fx-i, 0) * 35ms);
+}
+
+#claims-tbody tr {
+  transition: background-color 160ms ease;
+}
+
+/* Submitted badges pulse gently: they are waiting for a decision. */
+.badge-Submitted::before {
+  animation: fx-pulse 1.8s ease-out infinite;
+}
+
+@keyframes fx-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(154, 91, 0, 0.45); }
+  70% { box-shadow: 0 0 0 5px rgba(154, 91, 0, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(154, 91, 0, 0); }
+}
+
+/* Segmented thumb gets a soft glow. */
+.segment__thumb {
+  filter: drop-shadow(0 1px 2px rgba(16, 24, 40, 0.12));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-aurora span,
+  .fx-ready h1,
+  .fx-ready .page > *,
+  .fx-ready .auth-wrap > *,
+  .fx-rise,
+  .badge-Submitted::before {
+    animation: none;
+  }
+
+  .btn,
+  button,
+  .card,
+  .role-choice a {
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  }
+
+  .role-choice a,
+  .role-choice a:hover {
+    transform: none;
+  }
+
+  .btn:not(.btn-secondary):not(.btn-ghost)::after,
+  button:not(.btn-secondary):not(.btn-ghost):not(.link-button):not(.segment__item)::after {
+    display: none;
   }
 }

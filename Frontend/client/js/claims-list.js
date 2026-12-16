@@ -7,6 +7,7 @@ import {
 } from "./api.js";
 import { escapeHtml, formatAmount, formatDate, shortId } from "./format.js";
 import { bindSignOut, hideUser, showUser } from "./shell.js";
+import { segmentedFromSelect } from "./segmented.js";
 
 const signedOutPanel = document.getElementById("signed-out-panel");
 const listSection = document.getElementById("list-section");
@@ -23,6 +24,8 @@ const dateToFilter = document.getElementById("date-to-filter");
 const sortSelect = document.getElementById("sort-select");
 const directionSelect = document.getElementById("direction-select");
 const pageSizeSelect = document.getElementById("page-size-select");
+
+[statusFilter, directionSelect, pageSizeSelect].forEach(segmentedFromSelect);
 const refreshBtn = document.getElementById("refresh-btn");
 const clearFilterBtnTop = document.getElementById("clear-filter-btn-top");
 const listBanner = document.getElementById("list-banner");
