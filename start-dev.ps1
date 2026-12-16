@@ -42,7 +42,7 @@ function Start-DevWindow([string]$title, [string]$folder, [string]$command) {
     Start-Process powershell -ArgumentList "-NoExit", "-NoProfile", "-EncodedCommand", $encoded -PassThru
 }
 
-$api = Start-DevWindow "Backend - FastAPI :3001" $backend "& '$python' -m uvicorn app.main:app --reload --port 3001"
+$api = Start-DevWindow "Backend - FastAPI :3001" $backend "& '$python' -m uvicorn app.main:app --reload --port 3001 --no-access-log"
 $web = Start-DevWindow "Frontend - :5500" $frontend "& '$python' -m http.server 5500 --bind 127.0.0.1"
 
 Write-Host "Starting backend (window PID $($api.Id)) and frontend (window PID $($web.Id))..."

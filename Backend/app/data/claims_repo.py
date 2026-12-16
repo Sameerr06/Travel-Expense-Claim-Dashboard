@@ -224,9 +224,33 @@ class ClaimsRepository:
         )
         return result.data[0] if result.data else None
 
+    def get_claim_by_idempotency_key(
+        self, employee_id: str, idempotency_key: str
+    ) -> Optional[dict[str, Any]]:
+        """Fetch the caller's claim created with this Idempotency-Key (migration 0007)."""
+        result = (
+            self.client.table("claims")
+            .select("*")
+            .eq("employee_id", employee_id)
+            .eq("idempotency_key", idempotency_key)
+            .limit(1)
+            .execute()
+        )
+        return result.data[0] if result.data else None
+
     def create_claim(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Insert a new claim row and return the persisted record."""
-        result = self.client.table("claims").insert(payload).execute()
+        try:
+            result = self.client.table("claims").insert(payload).execute()
+        except APIError as exc:
+            # 23505: another request with the same Idempotency-Key was stored first.
+            if exc.code == "23505" and "idempotency_key" in str(exc):
+                raise AppError(
+                    status_code=409,
+                    code="duplicate_request",
+                    message="This request was already received",
+                ) from exc
+            raise
         if not result.data:
             raise AppError(
                 status_code=500,
@@ -283,6 +307,9 @@ class ClaimsRepository:
             if "VALIDATION_ERROR:" in msg:
                 detail = msg.split("VALIDATION_ERROR:", 1)[1].strip().splitlines()[0]
                 raise AppError(400, "validation_error", detail) from exc
+            if "uq_claim_reviews_one_decision" in msg:
+                # Database backstop (migration 0007): the claim already has a decision.
+                raise AppError(409, "conflict", "Claim has already been decided", field="status") from exc
             raise AppError(500, "database_error", "Atomic review transition failed") from exc
 
         if not result.data:

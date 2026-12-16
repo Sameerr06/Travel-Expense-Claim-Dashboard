@@ -5,7 +5,7 @@ from typing import Any, Optional
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Body, Depends, Query, Request, status
+from fastapi import APIRouter, Body, Depends, Header, Query, Request, Response, status
 
 from ..auth import AuthenticatedUser, get_current_user
 from ..data.claims_repo import ClaimsRepository, get_user_supabase_client
@@ -95,13 +95,23 @@ def get_claim(
 @router.post("", response_model=ClaimResponse, status_code=status.HTTP_201_CREATED)
 async def create_claim(
     request: Request,
+    response: Response,
     payload: ClaimCreate = Body(...),
+    idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
     user: AuthenticatedUser = Depends(get_current_user),
     service: ClaimService = Depends(get_claim_service),
 ):
-    """Create a new Submitted expense claim for the verified user."""
+    """Create a new Submitted expense claim for the verified user.
+
+    A repeated request with the same Idempotency-Key returns the claim stored by
+    the first one (same 201 body) with the header Idempotent-Replayed: true.
+    """
     raw_body = await _read_raw_json(request)
-    return service.create_claim(user, payload, raw_body)
+    claim, replayed = service.create_claim(user, payload, raw_body, idempotency_key)
+    if replayed:
+        response.headers["Idempotent-Replayed"] = "true"
+        request.state.idempotent_replay = True  # shown as "replayed" in the request log
+    return claim
 
 
 @router.patch("/{claim_id}", response_model=ClaimResponse)

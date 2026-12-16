@@ -30,7 +30,7 @@ python -m venv .venv
 pip install -r requirements.txt
 Copy-Item .env.example .env
 # Fill in SUPABASE_URL and SUPABASE_ANON_KEY; set ALLOWED_ORIGIN if needed
-python -m uvicorn app.main:app --reload --port 3001
+python -m uvicorn app.main:app --reload --port 3001 --no-access-log
 ```
 
 ## 2. Start the Browser Client
@@ -63,7 +63,19 @@ The SQL script is one-time setup, not an application migration. Do not run it in
 
 For a new project, apply migrations in numerical order (`0002` before `0003`, then `0004`, then `0005`). The configured Supabase project has both `0003_day14_auth_rls.sql` and `0004_employee_only_claim_writes.sql` applied. Migration `0004` restricts claim inserts and edits to employee profiles. Migration `0005_claim_display_names.sql` adds two read-only functions that return trip, owner and reviewer names for claims the caller can already see; until it is applied, the pages show IDs in place of names. Do not apply `0002_review_claim_rpc.sql` after `0003`: it reinstates the older RPC that trusts a caller-supplied reviewer ID. Migration `0003` also adds the review-history columns if they are missing.
 
+Day 18 adds two migrations. The configured project had them applied on 2026-12-16 in this order: `0007` first, then `0006`. Apply them in the same order for a new project, after `0005`:
+
+- `0007_day18_retry_safety.sql` adds the `Idempotency-Key` columns and a unique index on `claims`, and a unique index that allows one decision row per claim. It stops with a message if any claim already has two review rows. The claim form needs it: until it is applied, creating a claim fails.
+- `0006_day18_indexes.sql` adds `idx_claims_employee_created_id` for the employee claims list. It also drops `idx_claims_employee` (the new index replaces it) and `idx_claim_reviews_claim` (a duplicate of the 0007 unique index). The reviewer queue keeps using the Day 8 index `idx_claims_status_created`.
+
 The backend verifies tokens with Supabase Auth and uses each caller's JWT for data queries; it does not need a service-role key.
+
+## Health, readiness, logs and safe retries
+
+- `GET /health` answers `{"status":"ok"}` while the process is running. It checks no dependencies.
+- `GET /ready` also checks that the Supabase settings are present and that Supabase Auth and the database answer. It returns 200 when everything is reachable, and 503 naming the check that failed. The response never contains URLs or keys.
+- Every response has an `X-Request-ID` header. The backend writes one JSON line per request to stdout with the request ID, route template, status, duration and error code. It never logs tokens, query strings, request bodies, IDs, emails or exception messages. Search the log for the request ID a user reports.
+- `POST /api/claims` accepts an optional `Idempotency-Key` header (a UUID). Sending the same key with the same content again returns the claim that was already created, with `Idempotent-Replayed: true`, instead of creating a duplicate. The same key with different content gets a 409. The claim form sends one key per draft.
 
 ## 4. Run the regression tests
 

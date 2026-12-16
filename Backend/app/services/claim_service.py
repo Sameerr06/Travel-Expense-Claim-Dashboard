@@ -1,5 +1,7 @@
 """Business orchestration for listing, reading, creating, and editing claims."""
 
+import hashlib
+import json
 from datetime import date, datetime, timezone
 from typing import Any, Optional
 
@@ -18,6 +20,29 @@ from ..rules.claim_rules import (
     validate_uuid,
 )
 from ..schemas import ClaimCreate, ClaimUpdate
+
+FINGERPRINT_FIELDS = (
+    "trip_id", "category", "amount", "expense_date", "description", "receipt_path"
+)
+
+
+def _request_fingerprint(record: dict[str, Any]) -> str:
+    """Hash of the claim content a create request asked for (not stored claim state)."""
+    content = {field: record[field] for field in FINGERPRINT_FIELDS}
+    content["amount"] = f"{float(content['amount']):.2f}"
+    canonical = json.dumps(content, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _replay(existing: dict[str, Any], fingerprint: str) -> dict[str, Any]:
+    """Return the stored claim for a repeated request, or refuse a reused key."""
+    if existing.get("request_fingerprint") != fingerprint:
+        raise AppError(
+            status_code=409,
+            code="idempotency_key_reused",
+            message="This Idempotency-Key was already used for a different claim",
+        )
+    return existing
 
 
 class ClaimService:
@@ -161,16 +186,17 @@ class ClaimService:
         user: AuthenticatedUser,
         payload: ClaimCreate,
         raw_body: dict[str, Any],
-    ) -> dict[str, Any]:
-        """Validate and persist a new Submitted claim owned by the caller."""
+        idempotency_key: Optional[str] = None,
+    ) -> tuple[dict[str, Any], bool]:
+        """Validate and persist a new Submitted claim owned by the caller.
+
+        With an Idempotency-Key, a repeated request returns the claim the first
+        request stored instead of creating another one. Returns the claim and
+        whether it is such a replay.
+        """
         ensure_employee_can_write_claims(user.role)
         reject_forbidden_fields(raw_body)
-
-        trip = self.repo.get_trip_by_id(str(payload.trip_id))
-        ensure_trip_owned_by_user(trip, user.id)
-
-        policy = self.repo.get_policy_by_category(payload.category)
-        ensure_category_exists(policy)
+        key = None if idempotency_key is None else validate_uuid(idempotency_key, "Idempotency-Key")
 
         record = {
             "trip_id": str(payload.trip_id),
@@ -182,7 +208,34 @@ class ClaimService:
             "receipt_path": payload.receipt_path,
             "status": "Submitted",
         }
-        return self.repo.create_claim(record)
+        fingerprint = _request_fingerprint(record)
+
+        if key:
+            existing = self.repo.get_claim_by_idempotency_key(user.id, key)
+            if existing:
+                return _replay(existing, fingerprint), True
+
+        trip = self.repo.get_trip_by_id(str(payload.trip_id))
+        ensure_trip_owned_by_user(trip, user.id)
+
+        policy = self.repo.get_policy_by_category(payload.category)
+        ensure_category_exists(policy)
+
+        if not key:
+            return self.repo.create_claim(record), False
+
+        try:
+            return self.repo.create_claim(
+                {**record, "idempotency_key": key, "request_fingerprint": fingerprint}
+            ), False
+        except AppError as exc:
+            # Two copies of the request arrived together and the other one was stored first.
+            if exc.code != "duplicate_request":
+                raise
+            existing = self.repo.get_claim_by_idempotency_key(user.id, key)
+            if not existing:
+                raise
+            return _replay(existing, fingerprint), True
 
     def update_claim(
         self,

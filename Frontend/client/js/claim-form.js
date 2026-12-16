@@ -6,6 +6,7 @@ import {
   restoreSession,
   updateClaim,
   getVerifiedProfile,
+  newIdempotencyKey,
 } from "./api.js";
 import { formatAmount } from "./format.js";
 import { bindSignOut, setFlash, showUser } from "./shell.js";
@@ -43,6 +44,7 @@ const fieldLabels = {
 };
 
 let isSubmitting = false;
+let pendingCreate = null;
 
 function showBanner(message, type = "info") {
   formBanner.textContent = message;
@@ -251,6 +253,13 @@ claimForm.addEventListener("submit", async (e) => {
     receipt_path: fields.receipt_path.value.trim() || null,
   };
 
+  // One key per draft: resubmitting the same content after a failure reuses it,
+  // so the server can recognise a request it already stored.
+  const draft = JSON.stringify(payload);
+  if (!editClaimId && (!pendingCreate || pendingCreate.draft !== draft)) {
+    pendingCreate = { draft, key: newIdempotencyKey() };
+  }
+
   isSubmitting = true;
   submitBtn.disabled = true;
   submitBtn.textContent = editClaimId ? "Saving..." : "Submitting...";
@@ -258,7 +267,8 @@ claimForm.addEventListener("submit", async (e) => {
   try {
     const saved = editClaimId
       ? await updateClaim(editClaimId, payload)
-      : await createClaim(payload);
+      : await createClaim(payload, pendingCreate.key);
+    pendingCreate = null;
 
     setFlash(editClaimId ? "Changes saved." : "Claim submitted for review.");
     window.location.href = `detail.html?id=${encodeURIComponent(saved.id)}`;
