@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Employee Sign In — Travel &amp; Expense Review</title>
+  <link rel="stylesheet" href="src/styles/styles.css" />
+</head>
+<body data-role="employee">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="appbar">
+    <div class="appbar-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">TE</span>Travel &amp; Expense</a>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1" class="auth-wrap">
+    <div class="card">
+      <span class="auth-role">Employee</span>
+      <div id="login-panel">
+        <h1>Employee sign in</h1>
+        <p class="lead">Submit expense claims and track their review.</p>
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="login-email">Email</label>
+            <input id="login-email" type="email" autocomplete="email" required />
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" autocomplete="current-password" required />
+          </div>
+          <div id="login-error" class="field-error" role="alert"></div>
+          <button type="submit" id="login-btn" class="btn-block">Sign In</button>
+        </form>
+        <p class="auth-switch">
+          New here? <button type="button" id="show-signup-btn" class="link-button">Create an employee account</button>
+        </p>
+      </div>
+
+      <div id="signup-panel" hidden>
+        <h1>Create account</h1>
+        <p class="lead">New accounts start as employees.</p>
+        <form id="signup-form" novalidate>
+          <div class="field">
+            <label for="signup-name">Full name</label>
+            <input id="signup-name" type="text" autocomplete="name" maxlength="120" required />
+          </div>
+          <div class="field">
+            <label for="signup-email">Email</label>
+            <input id="signup-email" type="email" autocomplete="email" required />
+          </div>
+          <div class="field">
+            <label for="signup-password">Password</label>
+            <input id="signup-password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="signup-password-hint" />
+            <div id="signup-password-hint" class="hint">At least 8 characters.</div>
+          </div>
+          <div id="signup-error" class="field-error" role="alert"></div>
+          <button type="submit" id="signup-btn" class="btn-block">Create Account</button>
+        </form>
+        <p class="auth-switch">
+          Already registered? <button type="button" id="show-login-btn" class="link-button">Back to sign in</button>
+        </p>
+      </div>
+      <div id="signup-message" class="banner banner-info" hidden role="status" style="margin: 1rem 0 0;"></div>
+    </div>
+    <p class="auth-other">Finance reviewer? <a href="reviewer-login.html">Sign in here</a></p>
+  </main>
+
+  <script type="module" src="src/pages/auth/login.js"></script>
+  <script type="module" src="src/components/common/effects.js"></script>
+</body>
+</html>

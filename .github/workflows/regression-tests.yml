@@ -59,7 +59,7 @@ jobs:
 
       - name: Lint (ruff)
         working-directory: ${{ env.TESTS_DIR }}
-        run: ruff check --output-format=github . "$(ls -d "$TRAVEL_APP_ROOT"/[Bb]ackend)/app"
+        run: ruff check --output-format=github . "$(ls -d "$TRAVEL_APP_ROOT"/[Bb]ackend)"
 
       - name: Unit tests (domain rules)
         working-directory: ${{ env.TESTS_DIR }}

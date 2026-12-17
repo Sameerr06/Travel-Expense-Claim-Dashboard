@@ -1,18 +1,45 @@
 # Travel & Expense Review System (Project 09)
 
-Full-stack application connecting the browser client (`frontend/client/`) to the FastAPI backend (`backend/`) and Supabase PostgreSQL.
+Full-stack application connecting the browser client (`frontend/`) to the FastAPI backend (`backend/`) and Supabase PostgreSQL.
 
 ## Folder Structure
 
-- `backend/` — FastAPI service (`app/main.py`, `auth.py`, `routers/claims.py`, `routers/meta.py`, `services/`, `rules/`, `data/`)
-- `frontend/client/` — Static browser client (`index.html`, `create.html`, `detail.html`, `styles.css`, `js/api.js`, `js/claims-list.js`, `js/claim-form.js`, `js/claim-detail.js`)
+```
+backend/                      FastAPI service (run from this folder: uvicorn main:app)
+├── main.py                   app, CORS, error handlers, /health and /ready
+├── config.py                 settings from environment variables (backend/.env locally)
+├── database.py               Supabase client acting as the signed-in caller
+├── requirements.txt
+└── src/
+    ├── routes/               HTTP paths: claim_routes.py, auth_routes.py (/api/me), lookup_routes.py (/api/trips, /api/policies)
+    ├── controllers/          request handling between routes and services: claim_, auth_, lookup_controller.py
+    ├── service/              business logic: claim_service.py, workflow_service.py (review), auth_service.py (who is calling)
+    ├── repository/           Supabase queries: claim_repository.py, auth_repository.py (token check with Supabase Auth)
+    ├── models/               claim_model.py (request/response schemas), user_model.py (the verified caller)
+    ├── utils/                validators.py, claim_rules.py, observability.py (request IDs, logs, readiness)
+    └── exceptions.py         AppError and the standard error envelope
+frontend/                     static site, plain HTML/CSS/JS (no framework, no npm)
+├── index.html, create.html, detail.html, employee-login.html, reviewer-login.html
+├── config.example.js         copy to config.js (public settings only; config.js is not committed)
+├── build.mjs, vercel.json    production build for Vercel
+└── src/
+    ├── pages/                auth/login.js, claims/claims-list.js, claim-form.js, claim-detail.js
+    ├── components/           layout/shell.js (app bar), common/segmented.js, common/effects.js
+    ├── services/             api_client.js (session + requests), auth_service.js, claims_service.js
+    ├── routes/routes.js      page addresses
+    ├── utils/format.js       amounts, dates, escaping
+    └── styles/styles.css
+```
+
 - `supabase/migrations/` — Database migrations, including Day 14 RLS and Auth profile provisioning.
+- `supabase/production/` — production-only SQL: `demo-data.sql` (fictional smoke-test data) and `schema-check.sql` (read-only schema fingerprint to compare projects).
+- `render.yaml`, `frontend/vercel.json`, `frontend/build.mjs` — production deployment configuration (Render backend, Vercel frontend). See `docs/DEPLOYMENT.md`.
 - `.github/workflows/regression-tests.yml` — CI: lint, unit, API/database and browser regression tests on every push and pull request.
 - Automated tests and test evidence live on the `Analysis` branch under `Week 4/Day 16/` (`tests/` for the tests, `docs/evidence/` for the evidence; see "Run the regression tests" below).
 
 ## Quick start
 
-After the one-time setup in sections 1 and 2 (virtual environment, `backend/.env`, `frontend/client/config.js`), start both parts with one command from the project root:
+After the one-time setup in sections 1 and 2 (virtual environment, `backend/.env`, `frontend/config.js`), start both parts with one command from the project root:
 
 ```powershell
 .\start-dev.ps1
@@ -30,12 +57,12 @@ python -m venv .venv
 pip install -r requirements.txt
 Copy-Item .env.example .env
 # Fill in SUPABASE_URL and SUPABASE_ANON_KEY; set ALLOWED_ORIGIN if needed
-python -m uvicorn app.main:app --reload --port 3001 --no-access-log
+python -m uvicorn main:app --reload --port 3001 --no-access-log
 ```
 
 ## 2. Start the Browser Client
 
-From `frontend/client/`:
+From `frontend/`:
 
 ```powershell
 Copy-Item config.example.js config.js
@@ -61,7 +88,7 @@ The SQL script is one-time setup, not an application migration. Do not run it in
 
 ## 3. Apply the database migrations
 
-For a new project, apply migrations in numerical order (`0002` before `0003`, then `0004`, then `0005`). The configured Supabase project has both `0003_day14_auth_rls.sql` and `0004_employee_only_claim_writes.sql` applied. Migration `0004` restricts claim inserts and edits to employee profiles. Migration `0005_claim_display_names.sql` adds two read-only functions that return trip, owner and reviewer names for claims the caller can already see; until it is applied, the pages show IDs in place of names. Do not apply `0002_review_claim_rpc.sql` after `0003`: it reinstates the older RPC that trusts a caller-supplied reviewer ID. Migration `0003` also adds the review-history columns if they are missing.
+For a new project, apply migrations in numerical order, starting with `0001_initial.sql` (the Day 8 base tables, restored to this folder on Day 19), then `0002` before `0003`, then `0004`, then `0005`. The dev project already has `0001`; never run it there again. The configured Supabase project has both `0003_day14_auth_rls.sql` and `0004_employee_only_claim_writes.sql` applied. Migration `0004` restricts claim inserts and edits to employee profiles. Migration `0005_claim_display_names.sql` adds two read-only functions that return trip, owner and reviewer names for claims the caller can already see; until it is applied, the pages show IDs in place of names. Do not apply `0002_review_claim_rpc.sql` after `0003`: it reinstates the older RPC that trusts a caller-supplied reviewer ID. Migration `0003` also adds the review-history columns if they are missing.
 
 Day 18 adds two migrations. The configured project had them applied on 2026-12-16 in this order: `0007` first, then `0006`. Apply them in the same order for a new project, after `0005`:
 
@@ -69,6 +96,10 @@ Day 18 adds two migrations. The configured project had them applied on 2026-12-1
 - `0006_day18_indexes.sql` adds `idx_claims_employee_created_id` for the employee claims list. It also drops `idx_claims_employee` (the new index replaces it) and `idx_claim_reviews_claim` (a duplicate of the 0007 unique index). The reviewer queue keeps using the Day 8 index `idx_claims_status_created`.
 
 The backend verifies tokens with Supabase Auth and uses each caller's JWT for data queries; it does not need a service-role key.
+
+## Production deployment
+
+The backend runs on Render, the frontend on Vercel, and the database and sign-in on a separate production Supabase project. `docs/DEPLOYMENT.md` lists the settings, the environment variable names, the migration order, the smoke test and how to roll back. Secrets are entered only in the Render and Vercel dashboards; none are needed in the browser.
 
 ## Health, readiness, logs and safe retries
 
@@ -91,7 +122,7 @@ $env:TRAVEL_APP_ROOT = "<path to this checkout>"
 `run-tests.ps1` runs, in order and stopping at the first failure:
 
 ```powershell
-python -m ruff check . "$env:TRAVEL_APP_ROOT\backend\app"
+python -m ruff check . "$env:TRAVEL_APP_ROOT\backend"
 python -m pytest unit -v
 python -m pytest integration -v
 python -m pytest browser -v

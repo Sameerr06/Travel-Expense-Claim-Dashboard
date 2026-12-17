@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claim Detail — Travel &amp; Expense Review</title>
+  <link rel="stylesheet" href="src/styles/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="appbar">
+    <div class="appbar-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">TE</span>Travel &amp; Expense</a>
+      <nav class="appnav" aria-label="Primary">
+        <a href="index.html" aria-current="page">Claims</a>
+        <a href="create.html" id="new-claim-link" data-employee-only hidden>New claim</a>
+      </nav>
+      <div id="signed-in-panel" class="user-area" hidden>
+        <div class="user-chip">
+          <span id="session-email" class="user-email"></span>
+          <span id="role-label" class="role-tag" hidden></span>
+        </div>
+        <button type="button" id="logout-btn" class="btn-secondary btn-sm">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1" class="page">
+    <a href="index.html" class="back-link">← All claims</a>
+
+    <div id="detail-banner" class="banner" hidden role="alert"></div>
+    <div id="detail-status" class="banner banner-success" hidden role="status"></div>
+    <div id="detail-loading" class="card muted" hidden>Loading claim…</div>
+
+    <section id="not-found-card" class="card list-state" hidden>
+      <p><strong>Claim not found</strong></p>
+      <p>No expense claim matches this link, or you don't have access to it.</p>
+      <div class="actions"><a href="index.html" class="btn">Back to claims</a></div>
+    </section>
+
+    <div id="detail-card" hidden>
+      <div class="page-header">
+        <div>
+          <div class="detail-title">
+            <h1 id="detail-heading">Expense claim</h1>
+            <span id="claim-status-badge" class="badge badge-lg"></span>
+          </div>
+          <p>Claim <code id="detail-id"></code></p>
+        </div>
+      </div>
+
+      <div class="detail-layout">
+        <div>
+          <section class="card" aria-labelledby="details-title">
+            <h2 id="details-title" class="card-title">Details</h2>
+            <dl class="detail-grid">
+              <div class="detail-item">
+                <dt>Employee</dt>
+                <dd id="detail-owner"></dd>
+              </div>
+              <div class="detail-item">
+                <dt>Trip</dt>
+                <dd id="detail-trip"></dd>
+              </div>
+              <div class="detail-item">
+                <dt>Category</dt>
+                <dd id="detail-category"></dd>
+              </div>
+              <div class="detail-item">
+                <dt>Expense date</dt>
+                <dd id="detail-date"></dd>
+              </div>
+              <div class="detail-item">
+                <dt>Receipt</dt>
+                <dd id="detail-receipt"></dd>
+              </div>
+              <div class="detail-item">
+                <dt>Submitted</dt>
+                <dd id="detail-created"></dd>
+              </div>
+              <div class="detail-item span-2">
+                <dt>Description</dt>
+                <dd id="detail-description" style="font-weight: 400;"></dd>
+              </div>
+            </dl>
+          </section>
+
+          <section id="history-card" class="card" aria-labelledby="history-title" hidden>
+            <h2 id="history-title" class="card-title">Review history</h2>
+            <p id="no-reviews" class="side-note" hidden>No review decisions yet.</p>
+            <ol id="history-list" class="timeline" hidden></ol>
+          </section>
+        </div>
+
+        <aside>
+          <section class="card" aria-labelledby="amount-title">
+            <h2 id="amount-title" class="card-title">Amount</h2>
+            <p id="detail-amount" class="amount-hero num"></p>
+            <div id="policy-limit" class="policy-check" hidden></div>
+            <div id="policy-receipt" class="policy-check"></div>
+          </section>
+
+          <section id="owner-actions" class="card" hidden>
+            <h2 class="card-title">Your claim</h2>
+            <p class="side-note" style="margin-bottom: 1rem;">You can change this claim until a reviewer decides on it.</p>
+            <a id="edit-claim-link" href="#" class="btn btn-block" hidden>Edit claim</a>
+          </section>
+
+          <section id="review-card" class="card" aria-labelledby="review-title" hidden>
+            <h2 id="review-title" class="card-title">Your decision</h2>
+            <form id="review-form" novalidate>
+              <fieldset class="choice-group">
+                <legend class="visually-hidden">Decision</legend>
+                <label class="choice">
+                  <input type="radio" name="decision" value="Approved" />
+                  <span class="choice-approve">Approve</span>
+                </label>
+                <label class="choice">
+                  <input type="radio" name="decision" value="Rejected" />
+                  <span class="choice-reject">Reject</span>
+                </label>
+              </fieldset>
+              <div class="field">
+                <label for="review-comment">Comment</label>
+                <textarea id="review-comment" maxlength="500" rows="3" placeholder="Required when rejecting" aria-describedby="review-error"></textarea>
+              </div>
+              <div id="review-error" class="field-error" role="alert"></div>
+              <button type="submit" id="review-submit-btn" class="btn-block">Submit decision</button>
+            </form>
+          </section>
+
+          <section id="status-note" class="card" hidden>
+            <p id="status-note-text" class="side-note"></p>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="src/pages/claims/claim-detail.js"></script>
+  <script type="module" src="src/components/common/effects.js"></script>
+</body>
+</html>

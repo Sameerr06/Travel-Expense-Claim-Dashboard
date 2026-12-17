@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense Claims — Travel &amp; Expense Review</title>
+  <link rel="stylesheet" href="src/styles/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#list-section">Skip to main content</a>
+  <header class="appbar">
+    <div class="appbar-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">TE</span>Travel &amp; Expense</a>
+      <nav class="appnav" aria-label="Primary">
+        <a href="index.html" aria-current="page" data-signed-in-only hidden>Claims</a>
+        <a href="create.html" data-employee-only hidden>New claim</a>
+      </nav>
+      <div id="signed-in-panel" class="user-area" hidden>
+        <div class="user-chip">
+          <span id="session-email" class="user-email"></span>
+          <span id="role-label" class="role-tag" hidden></span>
+        </div>
+        <button type="button" id="logout-btn" class="btn-secondary btn-sm">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <section id="signed-out-panel" tabindex="-1" class="auth-wrap" style="max-width: 640px;" aria-label="Choose how to sign in" hidden>
+    <div class="page-header" style="justify-content: center; text-align: center;">
+      <div>
+        <h1>Welcome</h1>
+        <p>Choose how you want to sign in.</p>
+      </div>
+    </div>
+    <div class="role-choice">
+      <a href="employee-login.html">
+        <strong>Employee</strong>
+        <span>Submit expense claims and track their review.</span>
+      </a>
+      <a href="reviewer-login.html">
+        <strong>Finance reviewer</strong>
+        <span>Review submitted claims against the expense policy.</span>
+      </a>
+    </div>
+  </section>
+
+  <main id="list-section" tabindex="-1" class="page" hidden>
+    <div class="page-header">
+      <div>
+        <h1 id="list-title">Claims</h1>
+        <p id="list-subtitle"></p>
+      </div>
+      <a href="create.html" id="new-claim-link" class="btn" hidden>+ New claim</a>
+    </div>
+
+    <section class="card filter-card" aria-label="Search and filters">
+      <button type="button" id="filters-toggle" class="btn-secondary filters-toggle" aria-expanded="false" aria-controls="filters-body">
+        <span id="filters-toggle-text">Show search and filters</span>
+      </button>
+      <div id="filters-body" class="filters-body">
+      <div class="filters">
+        <div class="field field-search">
+          <label for="search-input">Search</label>
+          <input id="search-input" type="search" maxlength="100" placeholder="Category or description" />
+        </div>
+        <div class="field field-status">
+          <label for="status-filter">Status</label>
+          <select id="status-filter">
+            <option value="" data-label="All">All statuses</option>
+            <option value="Submitted">Submitted</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="category-filter">Category</label>
+          <select id="category-filter">
+            <option value="">All categories</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="date-from-filter">Expense from</label>
+          <input id="date-from-filter" type="date" />
+        </div>
+        <div class="field">
+          <label for="date-to-filter">Expense to</label>
+          <input id="date-to-filter" type="date" />
+        </div>
+      </div>
+      <div class="filters-secondary">
+        <div class="field">
+          <label for="sort-select">Sort by</label>
+          <select id="sort-select">
+            <option value="created_at">Created date</option>
+            <option value="expense_date">Expense date</option>
+            <option value="amount">Amount</option>
+            <option value="category">Category</option>
+            <option value="id">Claim ID</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="direction-select">Order</label>
+          <select id="direction-select">
+            <option value="desc" data-label="Newest / highest">Newest / highest first</option>
+            <option value="asc" data-label="Oldest / lowest">Oldest / lowest first</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="page-size-select">Per page</label>
+          <select id="page-size-select">
+            <option value="10">10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+          </select>
+        </div>
+        <div class="spacer"></div>
+        <button type="button" id="clear-filter-btn-top" class="btn-ghost">Clear all</button>
+        <button type="button" id="refresh-btn" class="btn-secondary">Refresh</button>
+      </div>
+      </div>
+    </section>
+
+    <div id="list-banner" class="banner" hidden role="status"></div>
+
+    <section class="card card-flush" aria-label="Claims">
+      <div id="loading-state" class="list-state" hidden>Loading claims…</div>
+
+      <div id="empty-state" class="list-state" hidden>
+        <p id="empty-message">No claims yet.</p>
+        <div class="actions">
+          <button type="button" id="clear-filter-btn" class="btn-secondary" hidden>Clear filters</button>
+          <a href="create.html" class="btn">+ New claim</a>
+        </div>
+      </div>
+
+      <div id="table-wrap" class="table-wrap" hidden>
+        <table id="claims-table" class="claims-table">
+          <thead>
+            <tr>
+              <th scope="col">Claim</th>
+              <th scope="col">Trip</th>
+              <th scope="col" class="col-owner">Employee</th>
+              <th scope="col">Expense date</th>
+              <th scope="col" class="align-right">Amount</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="claims-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="pagination" class="pagination" hidden>
+        <button type="button" id="previous-page" class="btn-secondary btn-sm">← Previous</button>
+        <span id="pagination-label" class="muted"></span>
+        <button type="button" id="next-page" class="btn-secondary btn-sm">Next →</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="src/pages/claims/claims-list.js"></script>
+  <script type="module" src="src/components/common/effects.js"></script>
+</body>
+</html>

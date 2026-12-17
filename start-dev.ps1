@@ -11,7 +11,7 @@ param([switch]$NoBrowser)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $backend = Join-Path $root "backend"
-$frontend = Join-Path $root "frontend\client"
+$frontend = Join-Path $root "frontend"
 
 # Use the project's virtual environment when it exists, otherwise the system Python.
 $venvPython = Join-Path $backend ".venv\Scripts\python.exe"
@@ -20,7 +20,7 @@ $python = if (Test-Path -LiteralPath $venvPython) { $venvPython } else { "python
 # One-time setup files.
 $missing = @()
 if (-not (Test-Path -LiteralPath (Join-Path $backend ".env"))) { $missing += "backend\.env (copy from backend\.env.example)" }
-if (-not (Test-Path -LiteralPath (Join-Path $frontend "config.js"))) { $missing += "frontend\client\config.js (copy from config.example.js)" }
+if (-not (Test-Path -LiteralPath (Join-Path $frontend "config.js"))) { $missing += "frontend\config.js (copy from config.example.js)" }
 if ($missing) {
     Write-Host "Setup needed first:" -ForegroundColor Yellow
     $missing | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
@@ -42,7 +42,7 @@ function Start-DevWindow([string]$title, [string]$folder, [string]$command) {
     Start-Process powershell -ArgumentList "-NoExit", "-NoProfile", "-EncodedCommand", $encoded -PassThru
 }
 
-$api = Start-DevWindow "Backend - FastAPI :3001" $backend "& '$python' -m uvicorn app.main:app --reload --port 3001 --no-access-log"
+$api = Start-DevWindow "Backend - FastAPI :3001" $backend "& '$python' -m uvicorn main:app --reload --port 3001 --no-access-log"
 $web = Start-DevWindow "Frontend - :5500" $frontend "& '$python' -m http.server 5500 --bind 127.0.0.1"
 
 Write-Host "Starting backend (window PID $($api.Id)) and frontend (window PID $($web.Id))..."

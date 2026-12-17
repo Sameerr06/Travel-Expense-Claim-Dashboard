@@ -1,0 +1,27 @@
+# Render Blueprint for the FastAPI backend (Day 19 production deployment).
+# Render reads this file from the repository root when the service is created
+# with New > Blueprint. Settings can also be typed by hand with the same values
+# (docs/DEPLOYMENT.md). Secret values are never stored here: every "sync: false"
+# variable is entered in the Render dashboard.
+services:
+  - type: web
+    name: travel-expense-api
+    runtime: python
+    plan: free
+    region: singapore
+    branch: Project-Implementation
+    # Lowercase, as Git stores it. Render builds on Linux, where case matters.
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --no-access-log
+    # Liveness only; GET /ready additionally checks Supabase Auth and the database.
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8   # same minor version as the CI workflow
+      - key: SUPABASE_URL
+        sync: false     # https://<production-ref>.supabase.co
+      - key: SUPABASE_ANON_KEY
+        sync: false     # production publishable/anon key (never the service-role key)
+      - key: ALLOWED_ORIGIN
+        sync: false     # exact Vercel origin, e.g. https://<project>.vercel.app (no trailing slash)

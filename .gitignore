@@ -1,6 +1,6 @@
 
 .env
-frontend/client/config.js
+frontend/config.js
 .venv/
 venv/
 __pycache__/
@@ -8,3 +8,6 @@ node_modules/
 .mypy_cache/
 .pytest_cache/
 *.pyc
+# Frontend production build output
+frontend/dist/
+.ruff_cache/
