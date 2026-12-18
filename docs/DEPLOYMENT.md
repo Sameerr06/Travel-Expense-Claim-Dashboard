@@ -100,7 +100,7 @@ After the first deploy: set Render's `ALLOWED_ORIGIN` to the exact production UR
 
 ## 4. Smoke test
 
-The script and its instructions are on the Analysis branch, under `Week 4/Day 19/tests/`.
+The script and its instructions are in `tests/release/`.
 
 - `prod_smoke.py` checks the whole production stack: health, CORS, browser config, both demo sign-ins, creating one fictional claim, three denied actions with no-change checks, the reviewer approval, and the persisted state. It writes one fictional claim and one review per run.
 - Then check by hand in a browser: sign in on both login pages, open a claim's detail URL in a new tab and refresh it. In DevTools → Network, all API calls should go to the Render host.

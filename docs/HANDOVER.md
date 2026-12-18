@@ -20,8 +20,8 @@ Roles are stored in `profiles.role`. New sign-ups become employees; a reviewer i
 
 ## Repository
 
-- Application: `https://github.com/MIIH2027/zeai-mih2026-sameer`, branch **`Project-Implementation`**. Last pushed commit `4c63191`; the Day 19/20 changes listed in this document come in the next commit.
-- Tests and daily evidence: same repository, branch **`Analysis`**, folder `Week 4/` (Day 16–20). See [Tests](#tests) for why they are there.
+- Application and tests: `https://github.com/Sameerr06/Travel-Expense-Claim-Dashboard`, branch **`Project-Implementation`**. Render and Vercel deploy from this branch.
+- The project was built in a course repository (private) and moved here on 2026-12-18 with its full commit history. The dated daily reports and evidence (test runs, the request trace, Supabase checks) stay on that repository's `Analysis` branch; the `Week …` paths in these documents point there.
 
 ```
 backend/                 FastAPI app
@@ -40,9 +40,10 @@ frontend/                static site, no framework and no npm packages
 supabase/migrations/     0001–0007, applied in the order given below
 supabase/production/     schema-check.sql (read-only), demo-data.sql (fictional demo rows)
 docs/                    DEPLOYMENT, architecture, demo-script, evaluation, this file
+tests/                   regression/, accessibility_security/, reliability/, release/ (see tests/README.md)
 render.yaml              Render blueprint for the API
 start-dev.ps1            starts the backend and frontend locally
-.github/workflows/regression-tests.yml   CI: lint + unit + integration + browser tests
+.github/workflows/regression-tests.yml   CI: lint and every test suite in tests/
 ```
 
 ## Technology and architecture
@@ -80,7 +81,7 @@ Prerequisites:
 
 1. **Clone the repository**
    ```powershell
-   git clone --branch Project-Implementation https://github.com/MIIH2027/zeai-mih2026-sameer.git travel-expense
+   git clone --branch Project-Implementation https://github.com/Sameerr06/Travel-Expense-Claim-Dashboard.git travel-expense
    cd travel-expense
    ```
 2. **Install dependencies**
@@ -90,6 +91,7 @@ Prerequisites:
    .\.venv\Scripts\Activate.ps1
    pip install -r requirements.lock.txt
    cd ..
+   pip install -r tests\requirements-test.txt   # only to run the tests
    ```
    The frontend has nothing to install.
 3. **Copy .env.example and fill values locally (never commit secrets)**
@@ -118,7 +120,7 @@ Prerequisites:
    - Supabase may ask "Run and enable RLS" for 0001 and confirm destructive operations for 0002, 0003, 0004 and 0006. Both are expected.
    - The production project already has 0001–0007. **Do not run them there again.**
 
-   Check the result: run `supabase/production/schema-check.sql` (read-only). It returns 89 rows, and they should match `Week 4/Day 19/docs/evidence/schema-fingerprint-fresh-build.csv` on the Analysis branch. Compare after converting line endings to `\n`, because the CSV is checked out with CRLF.
+   Check the result: run `supabase/production/schema-check.sql` (read-only). It should return 89 rows. To compare row by row, `tests/release/release_check.py` builds the same migrations on a throwaway PostgreSQL and writes the expected fingerprint as a CSV (see `tests/release/README.md`). Compare with `\n` line endings.
 
    Demo seed:
    1. In **Authentication → Users**, add two users with **Auto Confirm User**: `demo.employee@example.com` and `demo.reviewer@example.com`. Choose your own passwords and keep them out of every file.
@@ -149,46 +151,42 @@ Names and purpose only. Real values live in `backend/.env` and `frontend/config.
 
 ## Tests
 
-The tests are on the **Analysis** branch, not in this repository's `tests/` folder. The project keeps daily work and evidence there, and CI checks that branch out next to this one. They need no Supabase project and no secrets:
-- the integration and browser suites use a throwaway SQLite database with fictional fixtures, and fixed fictional tokens instead of Supabase Auth;
+The tests are in `tests/` (overview in `tests/README.md`). They test this repository and need no Supabase project and no secrets:
+- the API, browser, accessibility and reliability suites use a throwaway SQLite database with fictional fixtures, and fixed fictional tokens instead of Supabase Auth;
 - the release check uses a throwaway PostgreSQL.
 
-```powershell
-git clone --branch Analysis https://github.com/MIIH2027/zeai-mih2026-sameer.git travel-analysis
-cd "travel-analysis\Week 4\Day 16\tests"
-pip install -r <app checkout>\backend\requirements.lock.txt -r requirements-test.txt
-$env:TRAVEL_APP_ROOT = "<app checkout>"
-.\run-tests.ps1
-```
-
-`run-tests.ps1` runs ruff on the tests and the backend, then the `unit`, `integration`, `browser` and `live` suites. Then run the Day 17 and Day 18 suites from their folders:
+From the repository root, with the virtual environment active and both requirement files installed (setup step 2):
 
 ```powershell
-cd "..\..\Day 17\tests"; python -m ruff check .; python -m pytest -q
+.\tests\run-tests.ps1
 ```
 
-```powershell
-cd "..\..\Day 18\tests"; python -m ruff check .; python -m pytest -q
-```
+It runs, stopping at the first failure:
+1. ruff on the tests and the backend;
+2. the regression suites: `unit`, `integration`, `browser` and `live`;
+3. `accessibility_security`;
+4. `reliability`.
 
-Expected outcome (last run on 2026-12-18, `Week 4/Day 20/docs/evidence/test-results.txt`):
+Add `-SkipBrowser` to leave out the browser tests. They use Microsoft Edge on Windows, or Chromium after `python -m playwright install chromium` with `$env:PLAYWRIGHT_CHANNEL = ""`.
+
+Expected outcome (last run on 2026-12-18, from `tests/`; the course evidence copy is `Week 4/Day 20/docs/evidence/test-results.txt`):
 
 | Suite | Result |
 |---|---|
 | Lint (ruff), every folder | All checks passed |
-| Day 16 unit | 72 passed |
-| Day 16 integration | 56 passed |
-| Day 16 browser | 2 passed (Edge or Chromium) |
-| Day 16 live | 1 skipped: needs a dedicated test Supabase project, which this project does not have |
-| Day 17 accessibility, responsive, security | 35 passed |
-| Day 18 reliability and logging | 27 passed |
+| regression: unit | 72 passed |
+| regression: integration | 56 passed |
+| regression: browser | 2 passed (Edge or Chromium) |
+| regression: live | 1 skipped: needs a dedicated test Supabase project, which this project does not have |
+| accessibility_security | 35 passed |
+| reliability | 27 passed |
 | **Total** | **192 passed, 1 skipped** |
 
 One `StarletteDeprecationWarning` from the test client is expected.
 
-Database check on real PostgreSQL: `Week 4/Day 19/tests/release_check.py` builds a throwaway PostgreSQL, applies 0001–0007, runs the demo seed and checks the RLS and `review_claim()` cases. Its README explains the setup. The 2026-12-18 run passed (`Week 4/Day 19/docs/evidence/release-check.txt`).
+Database check on real PostgreSQL: `tests/release/release_check.py` builds a throwaway PostgreSQL, applies 0001–0007, runs the demo seed and checks the RLS and `review_claim()` cases. Its README explains the setup. The 2026-12-18 run passed (`Week 4/Day 19/docs/evidence/release-check.txt`).
 
-CI: `.github/workflows/regression-tests.yml` runs lint, unit, integration and browser tests on every push to `Project-Implementation`. The latest run's result has not been checked yet.
+CI: `.github/workflows/regression-tests.yml` runs the same lint and suites on every push to `Project-Implementation` and on pull requests. The first run in this repository has not been checked yet.
 
 ## Deployment
 
@@ -210,7 +208,7 @@ Deployment steps and health checks (the full version is `docs/DEPLOYMENT.md`):
    - Set `API_BASE_URL`, `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
    - Check: the site loads, a direct visit to `/detail.html?id=…` works after refresh, and `config.js` contains no secret key.
 4. **Back on Render:** set `ALLOWED_ORIGIN` to the exact Vercel URL and redeploy.
-5. **Smoke test:** run `Week 4/Day 19/tests/prod_smoke.py` (23 cases, including the denied ones). Its README lists the arguments. It asks for the demo passwords at a prompt and never stores them.
+5. **Smoke test:** run `tests/release/prod_smoke.py` (23 cases, including the denied ones). Its README lists the arguments. It asks for the demo passwords at a prompt and never stores them.
 6. **Roll back:** redeploy the previous successful deploy in Render or Vercel. Database changes are forward-only; the Rollback section of `DEPLOYMENT.md` explains.
 
 Free tier behaviour:

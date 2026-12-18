@@ -1,0 +1,4 @@
+# Test-only tools. Install together with the backend's requirements.lock.txt.
+pytest==8.3.4
+ruff==0.14.10
+playwright==1.57.0

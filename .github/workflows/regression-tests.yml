@@ -1,12 +1,11 @@
-# Day 16 regression checks for the Travel & Expense Review System.
+# Regression checks for the Travel & Expense Review System.
 #
-# The master copy is kept with the tests on the Analysis branch
-# (Week 4/Day 16/tests/ci/regression-tests.yml). The tests live on the Analysis
-# branch (Week 4/Day 16/tests), so the job checks out both branches.
+# Runs the tests in tests/ against this repository: lint, unit, API + database,
+# browser journey, accessibility/security and reliability.
 #
 # No secrets are needed: every required suite runs against a throwaway SQLite
-# database and a fake sign-in endpoint with fictional data. The opt-in live
-# Supabase suite skips itself because no TEST_SUPABASE_* variables are set.
+# database and a fake sign-in with fictional data. The opt-in live Supabase
+# suite skips itself because no TEST_SUPABASE_* variables are set.
 
 name: Regression tests
 
@@ -30,21 +29,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      TRAVEL_APP_ROOT: ${{ github.workspace }}/app
       PLAYWRIGHT_CHANNEL: ""   # bundled Chromium on the runner
-      TESTS_DIR: analysis/Week 4/Day 16/tests
     steps:
-      - name: Check out application code
+      - name: Check out
         uses: actions/checkout@v4
-        with:
-          path: app
-
-      - name: Check out Day 16 tests (Analysis branch)
-        uses: actions/checkout@v4
-        with:
-          ref: Analysis
-          path: analysis
-          sparse-checkout: Week 4/Day 16
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -54,37 +42,47 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          backend_dir=$(ls -d app/[Bb]ackend)
-          pip install -r "$backend_dir/requirements.lock.txt" -r "$TESTS_DIR/requirements-test.txt"
+          pip install -r backend/requirements.lock.txt -r tests/requirements-test.txt
 
       - name: Lint (ruff)
-        working-directory: ${{ env.TESTS_DIR }}
-        run: ruff check --output-format=github . "$(ls -d "$TRAVEL_APP_ROOT"/[Bb]ackend)"
+        run: |
+          (cd tests/regression && ruff check --output-format=github . ../../backend)
+          (cd tests && ruff check --output-format=github accessibility_security reliability release)
 
       - name: Unit tests (domain rules)
-        working-directory: ${{ env.TESTS_DIR }}
-        run: python -m pytest unit -v --junitxml=test-results/unit.xml
+        working-directory: tests/regression
+        run: python -m pytest unit -v --junitxml=../test-results/unit.xml
 
       - name: API and database tests
-        working-directory: ${{ env.TESTS_DIR }}
-        run: python -m pytest integration -v --junitxml=test-results/integration.xml
+        working-directory: tests/regression
+        run: python -m pytest integration -v --junitxml=../test-results/integration.xml
 
       - name: Install browser for Playwright
         run: python -m playwright install --with-deps chromium
 
       - name: Browser journey
-        working-directory: ${{ env.TESTS_DIR }}
-        run: python -m pytest browser -v --junitxml=test-results/browser.xml
+        working-directory: tests/regression
+        run: python -m pytest browser -v --junitxml=../test-results/browser.xml
 
       - name: Live Supabase suite (skips unless configured)
-        working-directory: ${{ env.TESTS_DIR }}
+        working-directory: tests/regression
         # pytest exits 5 when the whole module skips itself (no test project configured).
         run: python -m pytest live -v -rs || [ $? -eq 5 ]
+
+      - name: Accessibility, responsive and security checks
+        working-directory: tests/accessibility_security
+        run: python -m pytest -v --junitxml=../test-results/accessibility-security.xml
+
+      - name: Reliability and logging checks
+        working-directory: tests/reliability
+        run: python -m pytest -v --junitxml=../test-results/reliability.xml
 
       - name: Upload failure traces and reports
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: day16-test-results
-          path: ${{ env.TESTS_DIR }}/test-results/
+          name: test-results
+          path: |
+            tests/test-results/
+            tests/*/test-results/
           retention-days: 7

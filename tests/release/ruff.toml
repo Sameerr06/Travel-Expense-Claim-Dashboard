@@ -1,0 +1,8 @@
+# Lint settings for the Day 18 tests and the backend they exercise.
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "B"]
+ignore = ["B008"]  # FastAPI uses Depends()/Body() calls as argument defaults by design
+

@@ -37,7 +37,7 @@ frontend/                     static site, plain HTML/CSS/JS (no framework, no n
 - `render.yaml`, `frontend/vercel.json`, `frontend/build.mjs` — production deployment configuration (Render backend, Vercel frontend). See `docs/DEPLOYMENT.md`.
 - `docs/` — `HANDOVER.md` (start here when taking the project over), `architecture.md` (diagram and one request traced through the code), `demo-script.md`, `evaluation.md` (acceptance status and known limitations) and `DEPLOYMENT.md`.
 - `.github/workflows/regression-tests.yml` — CI: lint, unit, API/database and browser regression tests on every push and pull request.
-- Automated tests and test evidence live on the `Analysis` branch under `Week 4/Day 16/` (`tests/` for the tests, `docs/evidence/` for the evidence; see "Run the regression tests" below).
+- `tests/` — automated tests: `regression/`, `accessibility_security/`, `reliability/` and `release/` (see `tests/README.md` and "Run the tests" below). The dated daily evidence is kept on the `Analysis` branch of the original course repository (private).
 
 ## Quick start
 
@@ -110,28 +110,18 @@ The backend runs on Render, the frontend on Vercel, and the database and sign-in
 - Every response has an `X-Request-ID` header. The backend writes one JSON line per request to stdout with the request ID, route template, status, duration and error code. It never logs tokens, query strings, request bodies, IDs, emails or exception messages. Search the log for the request ID a user reports.
 - `POST /api/claims` accepts an optional `Idempotency-Key` header (a UUID). Sending the same key with the same content again returns the claim that was already created, with `Idempotent-Replayed: true`, instead of creating a duplicate. The same key with different content gets a 409. The claim form sends one key per draft.
 
-## 4. Run the regression tests
+## 4. Run the tests
 
-The tests live on the `Analysis` branch in `Week 4/Day 16/tests/` and run against this checkout. They need no Supabase project or secret: each test uses a fresh throwaway database with fictional data. From a checkout of the `Analysis` branch:
-
-```powershell
-cd "Week 4/Day 16/tests"
-pip install -r <this checkout>\backend\requirements.lock.txt -r requirements-test.txt
-$env:TRAVEL_APP_ROOT = "<path to this checkout>"
-.\run-tests.ps1
-```
-
-`run-tests.ps1` runs, in order and stopping at the first failure:
+The tests are in `tests/` and test this checkout. They need no Supabase project or secret: each test uses a fresh throwaway database with fictional data. From the project root, with the backend virtual environment active:
 
 ```powershell
-python -m ruff check . "$env:TRAVEL_APP_ROOT\backend"
-python -m pytest unit -v
-python -m pytest integration -v
-python -m pytest browser -v
-python -m pytest live -v -rs
+pip install -r tests\requirements-test.txt
+.\tests\run-tests.ps1
 ```
 
-The browser suite uses Microsoft Edge on Windows, or Chromium after `python -m playwright install chromium`. The `live` suite runs only against a dedicated test Supabase project; see `Week 4/Day 16/docs/evidence/test-environment.md`. GitHub Actions runs the same checks through `.github/workflows/regression-tests.yml`.
+`run-tests.ps1` runs ruff, then the `regression` suites (unit, integration, browser, live), `accessibility_security` and `reliability`, stopping at the first failure. Expected: 192 passed, 1 skipped. Add `-SkipBrowser` to leave out the browser tests.
+
+The browser tests use Microsoft Edge on Windows, or Chromium after `python -m playwright install chromium` with `$env:PLAYWRIGHT_CHANNEL = ""`. The `live` suite runs only against a dedicated test Supabase project and skips itself otherwise. GitHub Actions runs the same checks through `.github/workflows/regression-tests.yml`.
 
 ## Day 15 role-aware workflow
 
@@ -139,4 +129,4 @@ The browser loads the verified profile from `GET /api/me` and presents separate 
 
 The review action is available on claim detail only for a `finance_reviewer` viewing another user's `Submitted` claim. The API re-checks role and state, while the Supabase RPC performs the atomic status/history update. Rejected actions leave the claim status and review-history count unchanged.
 
-Day 15 evidence is kept on the `Analysis` branch; the Day 16 regression tests cover this workflow.
+Day 15 evidence is kept on the course repository's `Analysis` branch; the regression tests in `tests/regression/` cover this workflow.

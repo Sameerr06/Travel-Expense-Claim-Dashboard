@@ -59,18 +59,18 @@ Production status: Render and Vercel are configured in the repository (`render.y
     - The `revoke all` at line 134 removes every write grant on `claim_reviews` and leaves `status` out of the `claims` update grant. So no one can approve by writing the tables directly.
     - The only way to decide is the function `public.review_claim(uuid, text, text)` (line 175). It is `security definer`, granted to `authenticated` only (line 278), and checks the caller's role with `auth.uid()`.
     - `uq_claim_reviews_one_decision` (`0007_day18_retry_safety.sql`, line 48) allows only one decision per claim.
-- **Automated test covering this behavior** (Analysis branch, `Week 4/`):
-  - `Day 16/tests/integration/test_api_database.py`:
+- **Automated test covering this behavior** (in `tests/`):
+  - `tests/regression/integration/test_api_database.py`:
     - `test_reviewer_approves_claim_status_and_one_history_row_are_stored`
     - `test_second_review_of_same_claim_is_409_and_history_stays_at_one`
     - `test_rejected_reviews_change_neither_claim_nor_history`
-  - `Day 17/tests/test_security_regression.py`: `test_employee_calling_the_hidden_review_action_directly_is_403_and_changes_nothing`
-  - `Day 16/tests/browser/test_claim_journey.py`: `test_employee_submits_claim_and_reviewer_approves_it`
-  - `Day 19/tests/release_check.py` runs the same rules against the real RLS policies and the `review_claim` function on PostgreSQL.
+  - `tests/accessibility_security/test_security_regression.py`: `test_employee_calling_the_hidden_review_action_directly_is_403_and_changes_nothing`
+  - `tests/regression/browser/test_claim_journey.py`: `test_employee_submits_claim_and_reviewer_approves_it`
+  - `tests/release/release_check.py` runs the same rules against the real RLS policies and the `review_claim` function on PostgreSQL.
 
 ## Request trace
 
-Recorded on 2026-12-18 by `Week 4/Day 20/tests/trace_request.py` (Analysis branch); the full output is in `Week 4/Day 20/docs/evidence/request-trace.txt`.
+Recorded on 2026-12-18 by `tests/release/trace_request.py`. The full output is kept with the project evidence, in `Week 4/Day 20/docs/evidence/request-trace.txt` on the `Analysis` branch of the original course repository (private; `Week …` paths below are on that branch). Re-running the script prints the same steps with new IDs.
 
 The run used the real FastAPI app over HTTP, with two stand-ins from the Day 16 test harness:
 - a fixed fictional token replaces the Supabase Auth check;

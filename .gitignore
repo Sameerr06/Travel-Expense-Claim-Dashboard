@@ -11,3 +11,4 @@ node_modules/
 # Frontend production build output
 frontend/dist/
 .ruff_cache/
+test-results/
