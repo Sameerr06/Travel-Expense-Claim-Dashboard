@@ -12,7 +12,7 @@ services:
     branch: Project-Implementation
     # Lowercase, as Git stores it. Render builds on Linux, where case matters.
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.lock.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --no-access-log
     # Liveness only; GET /ready additionally checks Supabase Auth and the database.
     healthCheckPath: /health

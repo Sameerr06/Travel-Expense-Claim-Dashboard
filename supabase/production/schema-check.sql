@@ -1,9 +1,10 @@
 -- Read-only schema fingerprint of the application objects. Changes nothing.
 --
--- Run it in the SQL Editor of the dev project and of the production project and
--- download each result as CSV. The two files should be identical: then production
--- has exactly the schema, RLS policies, grants and functions the dev project was
--- verified with. Any difference is a missing or extra migration step.
+-- Run it in the SQL Editor and compare the result with the fingerprint of a fresh
+-- build from supabase/migrations (Day 19 evidence, schema-fingerprint-fresh-build.csv).
+-- They should be identical: then the project has exactly the schema, RLS policies,
+-- grants and functions the migrations create. Any difference is a missing or extra
+-- migration step.
 -- It contains no row data, keys or user details, so the CSV can go in evidence.
 
 with app_tables as (

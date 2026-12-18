@@ -9,7 +9,8 @@ backend/                      FastAPI service (run from this folder: uvicorn mai
 ├── main.py                   app, CORS, error handlers, /health and /ready
 ├── config.py                 settings from environment variables (backend/.env locally)
 ├── database.py               Supabase client acting as the signed-in caller
-├── requirements.txt
+├── requirements.txt          direct dependencies (version ranges)
+├── requirements.lock.txt     exact tested versions; install from this
 └── src/
     ├── routes/               HTTP paths: claim_routes.py, auth_routes.py (/api/me), lookup_routes.py (/api/trips, /api/policies)
     ├── controllers/          request handling between routes and services: claim_, auth_, lookup_controller.py
@@ -34,6 +35,7 @@ frontend/                     static site, plain HTML/CSS/JS (no framework, no n
 - `supabase/migrations/` — Database migrations, including Day 14 RLS and Auth profile provisioning.
 - `supabase/production/` — production-only SQL: `demo-data.sql` (fictional smoke-test data) and `schema-check.sql` (read-only schema fingerprint to compare projects).
 - `render.yaml`, `frontend/vercel.json`, `frontend/build.mjs` — production deployment configuration (Render backend, Vercel frontend). See `docs/DEPLOYMENT.md`.
+- `docs/` — `HANDOVER.md` (start here when taking the project over), `architecture.md` (diagram and one request traced through the code), `demo-script.md`, `evaluation.md` (acceptance status and known limitations) and `DEPLOYMENT.md`.
 - `.github/workflows/regression-tests.yml` — CI: lint, unit, API/database and browser regression tests on every push and pull request.
 - Automated tests and test evidence live on the `Analysis` branch under `Week 4/Day 16/` (`tests/` for the tests, `docs/evidence/` for the evidence; see "Run the regression tests" below).
 
@@ -54,7 +56,7 @@ From `backend/`:
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements.lock.txt
 Copy-Item .env.example .env
 # Fill in SUPABASE_URL and SUPABASE_ANON_KEY; set ALLOWED_ORIGIN if needed
 python -m uvicorn main:app --reload --port 3001 --no-access-log
@@ -88,7 +90,7 @@ The SQL script is one-time setup, not an application migration. Do not run it in
 
 ## 3. Apply the database migrations
 
-For a new project, apply migrations in numerical order, starting with `0001_initial.sql` (the Day 8 base tables, restored to this folder on Day 19), then `0002` before `0003`, then `0004`, then `0005`. The dev project already has `0001`; never run it there again. The configured Supabase project has both `0003_day14_auth_rls.sql` and `0004_employee_only_claim_writes.sql` applied. Migration `0004` restricts claim inserts and edits to employee profiles. Migration `0005_claim_display_names.sql` adds two read-only functions that return trip, owner and reviewer names for claims the caller can already see; until it is applied, the pages show IDs in place of names. Do not apply `0002_review_claim_rpc.sql` after `0003`: it reinstates the older RPC that trusts a caller-supplied reviewer ID. Migration `0003` also adds the review-history columns if they are missing.
+For a new project, apply migrations in numerical order, starting with `0001_initial.sql` (the Day 8 base tables, restored to this folder on Day 19), then `0002` before `0003`, then `0004`, then `0005`. The configured project (`rtkmrahczkhjphmkfsbx`, used for development and production) already has `0001`–`0007`; never run them there again. The configured Supabase project has both `0003_day14_auth_rls.sql` and `0004_employee_only_claim_writes.sql` applied. Migration `0004` restricts claim inserts and edits to employee profiles. Migration `0005_claim_display_names.sql` adds two read-only functions that return trip, owner and reviewer names for claims the caller can already see; until it is applied, the pages show IDs in place of names. Do not apply `0002_review_claim_rpc.sql` after `0003`: it reinstates the older RPC that trusts a caller-supplied reviewer ID. Migration `0003` also adds the review-history columns if they are missing.
 
 Day 18 adds two migrations. The configured project had them applied on 2026-12-16 in this order: `0007` first, then `0006`. Apply them in the same order for a new project, after `0005`:
 
@@ -99,7 +101,7 @@ The backend verifies tokens with Supabase Auth and uses each caller's JWT for da
 
 ## Production deployment
 
-The backend runs on Render, the frontend on Vercel, and the database and sign-in on a separate production Supabase project. `docs/DEPLOYMENT.md` lists the settings, the environment variable names, the migration order, the smoke test and how to roll back. Secrets are entered only in the Render and Vercel dashboards; none are needed in the browser.
+The backend runs on Render, the frontend on Vercel, and the database and sign-in on the existing Supabase project "travel expense", which also serves development (mentor decision, 2026-12-18). `docs/DEPLOYMENT.md` lists the settings, the environment variable names, the migration order, the smoke test and how to roll back. Secrets are entered only in the Render and Vercel dashboards; none are needed in the browser.
 
 ## Health, readiness, logs and safe retries
 
@@ -114,7 +116,7 @@ The tests live on the `Analysis` branch in `Week 4/Day 16/tests/` and run agains
 
 ```powershell
 cd "Week 4/Day 16/tests"
-pip install -r <this checkout>\backend\requirements.txt -r requirements-test.txt
+pip install -r <this checkout>\backend\requirements.lock.txt -r requirements-test.txt
 $env:TRAVEL_APP_ROOT = "<path to this checkout>"
 .\run-tests.ps1
 ```

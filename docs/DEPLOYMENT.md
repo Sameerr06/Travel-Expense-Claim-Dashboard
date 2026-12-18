@@ -5,7 +5,7 @@ Production runs on three services:
 ```
 Browser ──> Vercel (static frontend, frontend/)
    │            config.js: API URL + Supabase URL + publishable key (public values only)
-   ├──────> Render (FastAPI, backend/)  ──> Supabase production project (Auth + PostgreSQL, RLS)
+   ├──────> Render (FastAPI, backend/)  ──> Supabase project "travel expense" (Auth + PostgreSQL, RLS)
    └──────> Supabase Auth (sign-in, token refresh)
 ```
 
@@ -17,11 +17,16 @@ Deploy from the `Project-Implementation` branch. The root directories are `backe
 
 | Environment | Supabase | Used by |
 |---|---|---|
-| Development | dev project "travel expense" (ref `rtkmrahczkhjphmkfsbx`) | local `start-dev.ps1`, `backend/.env`, `frontend/config.js` |
-| Test | none: CI uses a throwaway SQLite database and a fake sign-in | GitHub Actions (`.github/workflows/regression-tests.yml`) |
-| Production | a separate Supabase project, created for production only | Render and Vercel |
+| Development | project "travel expense" (ref `rtkmrahczkhjphmkfsbx`, Northeast Asia (Tokyo)) | local `start-dev.ps1`, `backend/.env`, `frontend/config.js` |
+| Test | none: CI uses a throwaway SQLite database and a fake sign-in; the release check uses a throwaway PostgreSQL | GitHub Actions (`.github/workflows/regression-tests.yml`), `release_check.py` |
+| Production | the same project, "travel expense" (ref `rtkmrahczkhjphmkfsbx`) | Render and Vercel |
 
-Production never uses the dev project, and the dev project's data (the Day 8 seed and practice claims) is never copied to production.
+Production and development share one Supabase project. The mentor decided this on 2026-12-18. Consequences:
+
+- Automated tests never touch Supabase. They run on throwaway databases, so no test can damage live data.
+- The fictional practice data from earlier days (the Day 8 seed, practice claims) stays in the database, and the live app shows it to reviewers. All of it is fictional.
+- A local run (`start-dev.ps1`) works on the live data. Treat local runs as production use: create only fictional records, and delete nothing.
+- No migration is re-run: the project already has 0001–0007. The read-only schema check on 2026-12-18 matched the fresh-build fingerprint on all 89 rows.
 
 ## Environment variables (names only; values live in the dashboards)
 
@@ -37,20 +42,20 @@ Production never uses the dev project, and the dev project's data (the Day 8 see
 
 No service-role or secret key is used anywhere. `frontend/build.mjs` stops the build if `SUPABASE_ANON_KEY` holds one (`sb_secret_…` or a JWT with role `service_role`). It also stops if a URL is not a public `https://` origin.
 
-## 1. Supabase production project
+## 1. Supabase (the existing project)
 
-1. Create a new project in the Supabase dashboard (for example "travel expense prod"). Pick the region closest to the Render region (Singapore, or Mumbai). Keep the database password in your password manager; nothing in this repository needs it.
-2. In **SQL Editor**, run each file of `supabase/migrations/` **in numerical order**, one at a time, and check that each one reports success before running the next:
+1. The project is "travel expense" (ref `rtkmrahczkhjphmkfsbx`), region Northeast Asia (Tokyo). Render has no Tokyo region; `render.yaml` uses Singapore, the closest one.
+2. Migrations: already applied during development (0001 on Day 8; 0007 then 0006 on 2026-12-16). **Do not run them again.** For a new, empty project in the future, run each file of `supabase/migrations/` in numerical order, one at a time, checking each reports success before the next:
    `0001_initial.sql` → `0002_review_claim_rpc.sql` → `0003_day14_auth_rls.sql` → `0004_employee_only_claim_writes.sql` → `0005_claim_display_names.sql` → `0006_day18_indexes.sql` → `0007_day18_retry_safety.sql`.
-   On an empty project this order is correct: 0003 drops the older review function that 0002 creates. (The warning in the README about 0002 applies only to a database that already has 0003.) The full chain was tested on an empty PostgreSQL on 2026-12-17.
-3. Verify the schema: run `supabase/production/schema-check.sql` in the production project **and** in the dev project, download both results as CSV and compare them. They should match line for line. A difference means a migration step is missing or the dev project has drifted. Investigate before going on.
+   On an empty project this order is correct: 0003 drops the older review function that 0002 creates. (The warning in the README about 0002 applies only to a database that already has 0003.) The full chain was tested on an empty PostgreSQL on 2026-12-17, and on an empty Supabase project on 2026-12-18.
+3. Verify the schema: run `supabase/production/schema-check.sql` (read-only) and compare the result with `schema-fingerprint-fresh-build.csv` from the Day 19 evidence. Compare with `\n` line endings: the CSV may be checked out with `\r\n` inside the multi-line policy text. A difference means a migration step is missing or the project has drifted. Investigate before going on.
 4. **Authentication → URL Configuration**:
    - Site URL: `https://<project>.vercel.app`
    - Redirect URLs: `https://<project>.vercel.app/employee-login.html` and `https://<project>.vercel.app/reviewer-login.html`
 
    The Vercel URL is known only after step 3 below, so come back to this step then.
 5. Demo accounts. In **Authentication → Users → Add user**, create `demo.employee@example.com` and `demo.reviewer@example.com` with **Auto Confirm User** ticked. Choose the passwords yourself and keep them out of Git and out of the evidence. The sign-up trigger from migration 0003 creates an `employee` profile for each.
-6. Open `supabase/production/demo-data.sql`, type the production project reference into `confirmed_project_ref` (in the editor only, not in Git) and run it. It adds the three expense categories and makes the demo reviewer a `finance_reviewer`. It also adds one fictional trip for the demo employee. It refuses to run against the dev project reference, or a database that contains the Day 8 dev seed.
+6. Open `supabase/production/demo-data.sql`, type the project reference `rtkmrahczkhjphmkfsbx` into `confirmed_project_ref` (in the editor only, not in Git) and run it. It adds the three expense categories if they are missing and makes the demo reviewer a `finance_reviewer`. It also adds one fictional trip for the demo employee. It changes nothing else, and it refuses to run in any other project.
 
 ## 2. Render (FastAPI)
 
@@ -61,7 +66,7 @@ Either **New → Blueprint**, pick this repository and Render reads `render.yaml
 | Branch | `Project-Implementation` |
 | Root directory | `backend` |
 | Runtime | Python 3 (`PYTHON_VERSION=3.12.8`) |
-| Build command | `pip install -r requirements.txt` |
+| Build command | `pip install -r requirements.lock.txt` |
 | Start command | `uvicorn main:app --host 0.0.0.0 --port $PORT --no-access-log` |
 | Health check path | `/health` |
 
