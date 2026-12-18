@@ -1,6 +1,6 @@
-// Shared sign-in for employee-login.html and reviewer-login.html.
-// The page says which role it is for (data-role on <body>). After Supabase signs
-// the user in, the verified role from /api/me decides whether they stay signed in.
+// Shared sign-in page (signin.html), shown at /employee and /reviewer.
+// The address says which role the page is for. After Supabase signs the user
+// in, the verified role from /api/me decides whether they stay signed in.
 import {
   getVerifiedProfile,
   restoreSession,
@@ -11,8 +11,49 @@ import {
 import { ROLE_LABELS, escapeHtml } from "../../utils/format.js";
 import { ROUTES } from "../../routes/routes.js";
 
-const pageRole = document.body.dataset.role;
-const otherPage = pageRole === "employee" ? ROUTES.reviewerLogin : ROUTES.employeeLogin;
+// Address segment -> the role that page signs in.
+const ROLE_ADDRESSES = { employee: "employee", reviewer: "finance_reviewer" };
+
+// Wording for each version of the page. Only text: the role itself is checked
+// by the backend after sign-in.
+const PAGE_TEXT = {
+  employee: {
+    title: "Employee Sign In — Travel & Expense Review",
+    tag: "Employee",
+    heading: "Employee sign in",
+    lead: "Submit expense claims and track their review.",
+    otherRole: "Finance reviewer?",
+    otherPage: ROUTES.reviewerLogin,
+  },
+  finance_reviewer: {
+    title: "Reviewer Sign In — Travel & Expense Review",
+    tag: "Finance reviewer",
+    heading: "Reviewer sign in",
+    lead: "Review submitted claims against the expense policy.",
+    otherRole: "Employee?",
+    otherPage: ROUTES.employeeLogin,
+  },
+};
+
+const address = window.location.pathname.split("/").filter(Boolean).pop() || "";
+const pageRole = Object.hasOwn(ROLE_ADDRESSES, address) ? ROLE_ADDRESSES[address] : null;
+if (!pageRole) {
+  // signin.html opened directly, or an unknown address: choose a role on the landing page.
+  window.location.replace(ROUTES.home);
+  throw new Error("No sign-in role in the address");
+}
+const text = PAGE_TEXT[pageRole];
+const otherPage = text.otherPage;
+
+document.title = text.title;
+document.getElementById("auth-role").textContent = text.tag;
+document.getElementById("login-title").textContent = text.heading;
+document.getElementById("login-lead").textContent = text.lead;
+document.getElementById("other-role").textContent = text.otherRole;
+document.getElementById("other-sign-in").href = otherPage;
+document.getElementById("signup-offer").hidden = pageRole !== "employee";
+document.getElementById("reviewer-note").hidden = pageRole === "employee";
+if (pageRole === "finance_reviewer") document.getElementById("auth-card").classList.add("auth-card-reviewer");
 
 const loginPanel = document.getElementById("login-panel");
 const signupPanel = document.getElementById("signup-panel");
@@ -91,7 +132,7 @@ loginForm.addEventListener("submit", async (e) => {
 });
 
 // Only the employee page offers sign-up: new accounts always start as employees.
-if (signupForm) {
+if (pageRole === "employee") {
   signupForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     signupError.textContent = "";

@@ -119,10 +119,10 @@ def page_overflow(page):
 # ---------------------------------------------------------------- Task 1: keyboard
 
 
-@pytest.mark.parametrize("path", ["employee-login.html", "index.html", "create.html"])
+@pytest.mark.parametrize("path", ["employee", "index.html", "create.html"])
 def test_skip_link_is_the_first_tab_stop_and_moves_focus_past_the_header(open_page, path):
     page = open_page()
-    sign_in(page, "employee-login.html", "asha.employee@example.test")
+    sign_in(page, "employee", "asha.employee@example.test")
     page.goto(f"{servers.FRONTEND_BASE}/{path}")
     page.wait_for_load_state("networkidle")
     page.keyboard.press("Tab")
@@ -137,7 +137,7 @@ def test_invalid_form_by_keyboard_focuses_first_field_in_screen_order_and_keeps_
     db = stack
     before = db.count("claims")
     page = open_page()
-    sign_in(page, "employee-login.html", "asha.employee@example.test")
+    sign_in(page, "employee", "asha.employee@example.test")
     page.goto(f"{servers.FRONTEND_BASE}/create.html")
     page.get_by_label("Description").fill("Keyboard regression dinner")
     page.get_by_role("button", name="Submit Claim").focus()
@@ -158,7 +158,7 @@ def test_invalid_form_by_keyboard_focuses_first_field_in_screen_order_and_keeps_
 
 def test_saved_claim_is_announced_on_the_detail_page(open_page):
     page = open_page()
-    sign_in(page, "employee-login.html", "asha.employee@example.test")
+    sign_in(page, "employee", "asha.employee@example.test")
     page.goto(f"{servers.FRONTEND_BASE}/create.html")
     page.get_by_label("Trip").select_option(label="Fixture Trip Alpha (2026-11-24 to 2026-11-26)")
     page.get_by_label("Category").select_option("Meals")
@@ -175,7 +175,7 @@ def test_saved_claim_is_announced_on_the_detail_page(open_page):
 def test_review_decision_by_keyboard_is_announced_and_focus_is_kept(open_page, stack):
     db = stack
     page = open_page()
-    sign_in(page, "reviewer-login.html", "kiran.reviewer@example.test")
+    sign_in(page, "reviewer", "kiran.reviewer@example.test")
     page.goto(f"{servers.FRONTEND_BASE}/detail.html?id={CLAIM_ASHA_SUBMITTED}")
     page.get_by_role("radio", name="Approve").focus()
     page.keyboard.press("Space")
@@ -195,7 +195,7 @@ def test_refused_review_keeps_focus_next_to_the_error(open_page, stack):
     db = stack
     before = db.snapshot(CLAIM_ASHA_NO_RECEIPT)
     page = open_page()
-    sign_in(page, "reviewer-login.html", "kiran.reviewer@example.test")
+    sign_in(page, "reviewer", "kiran.reviewer@example.test")
     page.goto(f"{servers.FRONTEND_BASE}/detail.html?id={CLAIM_ASHA_NO_RECEIPT}")
     page.get_by_role("radio", name="Approve").focus()
     page.keyboard.press("Space")
@@ -210,7 +210,7 @@ def test_refused_review_keeps_focus_next_to_the_error(open_page, stack):
 
 def test_reject_without_comment_marks_the_comment_invalid_and_focuses_it(open_page):
     page = open_page()
-    sign_in(page, "reviewer-login.html", "kiran.reviewer@example.test")
+    sign_in(page, "reviewer", "kiran.reviewer@example.test")
     page.goto(f"{servers.FRONTEND_BASE}/detail.html?id={CLAIM_ASHA_SUBMITTED}")
     page.get_by_role("radio", name="Reject").focus()
     page.keyboard.press("Space")
@@ -227,7 +227,7 @@ def test_reject_without_comment_marks_the_comment_invalid_and_focuses_it(open_pa
 @pytest.mark.parametrize("path", ["index.html", "create.html", f"detail.html?id={CLAIM_ASHA_SUBMITTED}"])
 def test_main_screens_have_no_page_wide_horizontal_overflow(open_page, size, path):
     page = open_page(size)
-    sign_in(page, "employee-login.html", "asha.employee@example.test")
+    sign_in(page, "employee", "asha.employee@example.test")
     page.goto(f"{servers.FRONTEND_BASE}/{path}")
     page.wait_for_load_state("networkidle")
     if path == "create.html":
@@ -236,9 +236,28 @@ def test_main_screens_have_no_page_wide_horizontal_overflow(open_page, size, pat
     assert page_overflow(page) <= 0
 
 
+def test_landing_page_skip_link_moves_focus_to_the_landing_content(open_page):
+    page = open_page()
+    page.goto(f"{servers.FRONTEND_BASE}/index.html")
+    expect(page.locator("#signed-out-panel")).to_be_visible()
+    page.keyboard.press("Tab")
+    skip = page.get_by_role("link", name="Skip to main content")
+    expect(skip).to_be_focused()
+    page.keyboard.press("Enter")
+    assert focused_id(page) == "signed-out-panel"
+
+
+@pytest.mark.parametrize("size", [PHONE, TABLET, DESKTOP], ids=["360px", "768px", "desktop"])
+def test_landing_page_has_no_horizontal_overflow(open_page, size):
+    page = open_page(size)
+    page.goto(f"{servers.FRONTEND_BASE}/index.html")
+    expect(page.locator("#signed-out-panel")).to_be_visible()
+    assert page_overflow(page) <= 0
+
+
 def test_phone_list_folds_filters_so_claims_are_near_the_top(open_page):
     page = open_page(PHONE)
-    sign_in(page, "employee-login.html", "asha.employee@example.test")
+    sign_in(page, "employee", "asha.employee@example.test")
     toggle = page.get_by_role("button", name=re.compile("search and filters"))
     expect(toggle).to_have_attribute("aria-expanded", "false")
     expect(page.get_by_label("Search", exact=True)).to_be_hidden()
@@ -255,14 +274,14 @@ def test_phone_list_folds_filters_so_claims_are_near_the_top(open_page):
 
 def test_desktop_list_shows_filters_without_a_toggle(open_page):
     page = open_page(DESKTOP)
-    sign_in(page, "employee-login.html", "asha.employee@example.test")
+    sign_in(page, "employee", "asha.employee@example.test")
     expect(page.get_by_label("Search", exact=True)).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("search and filters"))).to_be_hidden()
 
 
 def test_phone_detail_puts_the_decision_before_the_history(open_page):
     page = open_page(PHONE)
-    sign_in(page, "reviewer-login.html", "kiran.reviewer@example.test")
+    sign_in(page, "reviewer", "kiran.reviewer@example.test")
     page.goto(f"{servers.FRONTEND_BASE}/detail.html?id={CLAIM_ASHA_SUBMITTED}")
     decision = page.get_by_role("button", name="Submit decision")
     history = page.get_by_role("region", name="Review history")

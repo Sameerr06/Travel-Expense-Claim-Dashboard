@@ -43,7 +43,7 @@ function Start-DevWindow([string]$title, [string]$folder, [string]$command) {
 }
 
 $api = Start-DevWindow "Backend - FastAPI :3001" $backend "& '$python' -m uvicorn main:app --reload --port 3001 --no-access-log"
-$web = Start-DevWindow "Frontend - :5500" $frontend "& '$python' -m http.server 5500 --bind 127.0.0.1"
+$web = Start-DevWindow "Frontend - :5500" $frontend "& '$python' dev_server.py 5500"
 
 Write-Host "Starting backend (window PID $($api.Id)) and frontend (window PID $($web.Id))..."
 

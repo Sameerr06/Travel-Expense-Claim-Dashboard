@@ -3,23 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Employee Sign In — Travel &amp; Expense Review</title>
-  <link rel="stylesheet" href="src/styles/styles.css" />
+  <title>Sign In — Travel &amp; Expense Review</title>
+  <link rel="icon" type="image/png" href="/src/assets/favicon.png" />
+  <link rel="stylesheet" href="/src/styles/styles.css" />
 </head>
-<body data-role="employee">
+<body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="appbar">
     <div class="appbar-inner">
-      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">TE</span>Travel &amp; Expense</a>
+      <a class="brand" href="/index.html"><img class="brand-mark" src="/src/assets/logo.png" alt="" width="32" height="32" />Travel &amp; Expense</a>
     </div>
   </header>
 
   <main id="main-content" tabindex="-1" class="auth-wrap">
-    <div class="card">
-      <span class="auth-role">Employee</span>
+    <!-- One page for both roles: /employee and /reviewer. login.js fills the
+         role-specific text from the address. -->
+    <div id="auth-card" class="card">
+      <span id="auth-role" class="auth-role"></span>
       <div id="login-panel">
-        <h1>Employee sign in</h1>
-        <p class="lead">Submit expense claims and track their review.</p>
+        <h1 id="login-title">Sign in</h1>
+        <p id="login-lead" class="lead"></p>
         <form id="login-form" novalidate>
           <div class="field">
             <label for="login-email">Email</label>
@@ -32,9 +35,10 @@
           <div id="login-error" class="field-error" role="alert"></div>
           <button type="submit" id="login-btn" class="btn-block">Sign In</button>
         </form>
-        <p class="auth-switch">
+        <p id="signup-offer" class="auth-switch" hidden>
           New here? <button type="button" id="show-signup-btn" class="link-button">Create an employee account</button>
         </p>
+        <p id="reviewer-note" class="auth-switch" hidden>Reviewer access is given by an administrator.</p>
       </div>
 
       <div id="signup-panel" hidden>
@@ -63,10 +67,10 @@
       </div>
       <div id="signup-message" class="banner banner-info" hidden role="status" style="margin: 1rem 0 0;"></div>
     </div>
-    <p class="auth-other">Finance reviewer? <a href="reviewer-login.html">Sign in here</a></p>
+    <p class="auth-other"><span id="other-role"></span> <a id="other-sign-in" href="/index.html">Sign in here</a></p>
   </main>
 
-  <script type="module" src="src/pages/auth/login.js"></script>
-  <script type="module" src="src/components/common/effects.js"></script>
+  <script type="module" src="/src/pages/auth/login.js"></script>
+  <script type="module" src="/src/components/common/effects.js"></script>
 </body>
 </html>

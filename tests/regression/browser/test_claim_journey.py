@@ -111,12 +111,12 @@ def test_employee_submits_claim_and_reviewer_approves_it(page, stack):
     claims_before = db.count("claims")
 
     # Access denial: an employee account is turned away from the reviewer sign-in.
-    sign_in(page, "reviewer-login.html", "asha.employee@example.test")
+    sign_in(page, "reviewer", "asha.employee@example.test")
     expect(page.get_by_role("alert")).to_contain_text("This is an employee account")
-    expect(page.get_by_role("link", name="Use the employee sign-in")).to_be_visible()
+    expect(page.get_by_role("link", name="Use the employee sign-in")).to_have_attribute("href", "/employee")
 
     # Employee signs in on the right page and lands in the employee workspace.
-    sign_in(page, "employee-login.html", "asha.employee@example.test")
+    sign_in(page, "employee", "asha.employee@example.test")
     expect(page).to_have_url(re.compile(r"/index\.html$"))
     expect(page.get_by_role("banner").get_by_text("Employee", exact=True)).to_be_visible()
     page.get_by_role("navigation", name="Primary").get_by_role("link", name="New claim").click()
@@ -156,7 +156,7 @@ def test_employee_submits_claim_and_reviewer_approves_it(page, stack):
     expect(page).to_have_url(re.compile(r"/index\.html$"))
 
     # Reviewer reopens the same record and approves it.
-    sign_in(page, "reviewer-login.html", "kiran.reviewer@example.test")
+    sign_in(page, "reviewer", "kiran.reviewer@example.test")
     expect(page).to_have_url(re.compile(r"/index\.html$"))
     expect(page.get_by_role("banner").get_by_text("Finance reviewer", exact=True)).to_be_visible()
     page.goto(f"{servers.FRONTEND_BASE}/detail.html?id={claim_id}")
@@ -176,10 +176,60 @@ def test_employee_submits_claim_and_reviewer_approves_it(page, stack):
 
 
 def test_wrong_password_shows_error_and_keeps_user_signed_out(page, stack):
-    page.goto(f"{servers.FRONTEND_BASE}/employee-login.html")
+    page.goto(f"{servers.FRONTEND_BASE}/employee")
     page.get_by_label("Email").filter(visible=True).fill("asha.employee@example.test")
     page.get_by_label("Password").filter(visible=True).fill("not-the-fixture-password")
     page.get_by_role("button", name="Sign In").click()
     expect(page.get_by_role("alert")).to_have_text("Invalid login credentials")
-    expect(page).to_have_url(re.compile(r"/employee-login\.html$"))
+    expect(page).to_have_url(re.compile(r"/employee$"))
     assert page.evaluate("sessionStorage.getItem('te_session')") is None
+
+
+def test_reviewer_address_shows_reviewer_sign_in_without_sign_up(page, stack):
+    page.goto(f"{servers.FRONTEND_BASE}/reviewer")
+    expect(page.get_by_role("heading", name="Reviewer sign in")).to_be_visible()
+    expect(page).to_have_title(re.compile(r"^Reviewer Sign In"))
+    expect(page.get_by_role("button", name="Create an employee account")).to_have_count(0)
+    expect(page.get_by_role("link", name="Sign in here")).to_have_attribute("href", "/employee")
+
+
+def test_employee_address_offers_sign_up(page, stack):
+    page.goto(f"{servers.FRONTEND_BASE}/employee")
+    expect(page.get_by_role("heading", name="Employee sign in")).to_be_visible()
+    expect(page.get_by_role("button", name="Create an employee account")).to_be_visible()
+    expect(page.get_by_role("link", name="Sign in here")).to_have_attribute("href", "/reviewer")
+
+
+def test_sign_in_page_works_with_a_trailing_slash(page, stack):
+    page.goto(f"{servers.FRONTEND_BASE}/reviewer/")
+    expect(page.get_by_role("heading", name="Reviewer sign in")).to_be_visible()
+    # the stylesheet and the module script loaded from absolute paths
+    assert page.evaluate(
+        "[...document.styleSheets].some(s => s.href && s.href.endsWith('/src/styles/styles.css')"
+        " && s.cssRules.length > 0)"
+    )
+    expect(page.get_by_role("button", name="Sign In")).to_be_enabled()
+
+
+def test_sign_in_page_without_a_role_goes_to_the_landing_page(page, stack):
+    page.goto(f"{servers.FRONTEND_BASE}/signin.html")
+    expect(page).to_have_url(re.compile(r"/index\.html$"))
+
+
+def test_signed_in_user_opening_a_sign_in_address_goes_to_claims(page, stack):
+    sign_in(page, "employee", "asha.employee@example.test")
+    expect(page).to_have_url(re.compile(r"/index\.html$"))
+    page.goto(f"{servers.FRONTEND_BASE}/reviewer")
+    expect(page).to_have_url(re.compile(r"/index\.html$"))
+
+
+def test_signed_out_visitor_sees_the_landing_page(page, stack):
+    page.goto(f"{servers.FRONTEND_BASE}/index.html")
+    landing = page.locator("#signed-out-panel")
+    expect(landing.get_by_role("heading", level=1)).to_be_visible()
+    expect(landing.get_by_role("link", name=re.compile("employee", re.I))).to_have_attribute("href", "/employee")
+    expect(landing.get_by_role("link", name=re.compile("reviewer", re.I))).to_have_attribute("href", "/reviewer")
+    expect(landing.get_by_role("heading", name="How it works")).to_be_visible()
+    expect(landing.locator("ol > li")).to_have_count(3)
+    expect(page.locator("#list-section")).to_be_hidden()
+

@@ -179,6 +179,18 @@ def main() -> None:
                f"{r.status_code}, detail script={'claim-detail.js' in r.text}",
                r.status_code == 200 and "claim-detail.js" in r.text)
 
+        # The sign-in addresses exist only through the vercel.json rewrites and redirects.
+        for path in ("/employee", "/reviewer/"):
+            r = c.get(f"{site}{path}")
+            record(f"Sign-in address {path} (fresh request)", "200, shared sign-in page",
+                   f"{r.status_code}, login script={'auth/login.js' in r.text}",
+                   r.status_code == 200 and "auth/login.js" in r.text)
+        for old, new in (("/employee-login.html", "/employee"), ("/reviewer-login.html", "/reviewer")):
+            r = c.get(f"{site}{old}")
+            record(f"Old address {old}", f"permanent redirect to {new}",
+                   f"{r.status_code} -> {r.headers.get('location')}",
+                   r.status_code in (301, 308) and (r.headers.get("location") or "").endswith(new))
+
         def unchanged(label: str) -> None:
             now = c.get(f"{api}/api/claims/{claim_id}", headers=emp).json()
             same = all(now[k] == before[k] for k in ("status", "amount", "updated_at")) and not now["reviews"]

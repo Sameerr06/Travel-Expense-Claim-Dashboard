@@ -39,7 +39,7 @@ This runs, stopping at the first failure:
 
 Add `-SkipBrowser` to leave out the browser tests.
 
-Expected result: **192 passed, 1 skipped** (the live suite). The run also shows one `StarletteDeprecationWarning` from the test client.
+Expected result: **202 passed, 1 skipped** (the live suite). The run also shows one `StarletteDeprecationWarning` from the test client.
 
 GitHub Actions runs the same checks on every push and pull request (`.github/workflows/regression-tests.yml`).
 

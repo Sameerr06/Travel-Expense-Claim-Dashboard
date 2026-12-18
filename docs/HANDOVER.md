@@ -33,7 +33,9 @@ backend/                 FastAPI app
   .env.example           placeholders only
   sql/link_practice_priya.sql   one-time helper for an old practice account (not a migration)
 frontend/                static site, no framework and no npm packages
-  *.html                 index (claims list), create, detail, employee-login, reviewer-login
+  *.html                 index (landing page when signed out, claims list when signed in), create, detail,
+                         signin (shown at /employee and /reviewer)
+  dev_server.py          local static server that also answers /employee and /reviewer (not deployed)
   src/                   pages, components, services (API + Supabase Auth), routes, utils, styles
   config.example.js      placeholders only; copy to config.js (git-ignored)
   build.mjs, vercel.json production build for Vercel (Node built-ins only)
@@ -132,7 +134,7 @@ Prerequisites:
    ```
    This opens the API on http://127.0.0.1:3001 and the site on http://127.0.0.1:5500/index.html. Without the script, run the two commands by hand:
    - in `backend`: `python -m uvicorn main:app --reload --port 3001 --no-access-log`
-   - in `frontend`: `python -m http.server 5500`
+   - in `frontend`: `python dev_server.py 5500`
 
    Check: http://127.0.0.1:3001/health returns `{"status":"ok"}`, and `/ready` returns 200 when Supabase answers.
 
@@ -176,11 +178,11 @@ Expected outcome (last run on 2026-12-18, from `tests/`; the course evidence cop
 | Lint (ruff), every folder | All checks passed |
 | regression: unit | 72 passed |
 | regression: integration | 56 passed |
-| regression: browser | 2 passed (Edge or Chromium) |
+| regression: browser | 8 passed (Edge or Chromium) |
 | regression: live | 1 skipped: needs a dedicated test Supabase project, which this project does not have |
-| accessibility_security | 35 passed |
+| accessibility_security | 39 passed |
 | reliability | 27 passed |
-| **Total** | **192 passed, 1 skipped** |
+| **Total** | **202 passed, 1 skipped** |
 
 One `StarletteDeprecationWarning` from the test client is expected.
 
@@ -208,7 +210,7 @@ Deployment steps and health checks (the full version is `docs/DEPLOYMENT.md`):
    - Set `API_BASE_URL`, `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
    - Check: the site loads, a direct visit to `/detail.html?id=…` works after refresh, and `config.js` contains no secret key.
 4. **Back on Render:** set `ALLOWED_ORIGIN` to the exact Vercel URL and redeploy.
-5. **Smoke test:** run `tests/release/prod_smoke.py` (23 cases, including the denied ones). Its README lists the arguments. It asks for the demo passwords at a prompt and never stores them.
+5. **Smoke test:** run `tests/release/prod_smoke.py` (27 cases, including the denied ones and the sign-in addresses). Its README lists the arguments. It asks for the demo passwords at a prompt and never stores them.
 6. **Roll back:** redeploy the previous successful deploy in Render or Vercel. Database changes are forward-only; the Rollback section of `DEPLOYMENT.md` explains.
 
 Free tier behaviour:
@@ -268,6 +270,6 @@ Not done yet. A peer who has not worked on this repository should follow this do
 | Prerequisites installed | TO FILL |
 | Commands run | TO FILL |
 | Migration result (schema check 89/89?) | TO FILL |
-| Test result (192 passed, 1 skipped?) | TO FILL |
+| Test result (202 passed, 1 skipped?) | TO FILL |
 | Local startup result (`/health`, sign-in, create a claim) | TO FILL |
 | Unclear steps and the fix made to this document | TO FILL |

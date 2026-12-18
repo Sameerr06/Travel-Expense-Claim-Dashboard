@@ -20,7 +20,8 @@ backend/                      FastAPI service (run from this folder: uvicorn mai
     ├── utils/                validators.py, claim_rules.py, observability.py (request IDs, logs, readiness)
     └── exceptions.py         AppError and the standard error envelope
 frontend/                     static site, plain HTML/CSS/JS (no framework, no npm)
-├── index.html, create.html, detail.html, employee-login.html, reviewer-login.html
+├── index.html, create.html, detail.html, signin.html (signin.html is shown at /employee and /reviewer)
+├── dev_server.py             local static server with the /employee and /reviewer addresses (not deployed)
 ├── config.example.js         copy to config.js (public settings only; config.js is not committed)
 ├── build.mjs, vercel.json    production build for Vercel
 └── src/
@@ -69,10 +70,10 @@ From `frontend/`:
 ```powershell
 Copy-Item config.example.js config.js
 # Fill in API_BASE_URL, SUPABASE_URL, and the public SUPABASE_ANON_KEY
-python -m http.server 5500
+python dev_server.py 5500
 ```
 
-Open `http://127.0.0.1:5500/index.html` in your browser and choose a sign-in page: `employee-login.html` (sign in, or create an employee account) or `reviewer-login.html` (finance reviewers). Each page keeps the session only when the account's verified role matches that page; otherwise it signs the account out and links to the right page. Supabase email-confirmation settings determine whether a new user must confirm their email before signing in.
+Open `http://127.0.0.1:5500/index.html` in your browser. Signed out, it shows the landing page with two ways in: `/employee` (sign in, or create an employee account) and `/reviewer` (finance reviewers). Both addresses show the same sign-in page, `signin.html`; the address decides the role. The page keeps the session only when the account's verified role matches that address; otherwise it signs the account out and links to the right one. `dev_server.py` serves those two addresses locally, as the rewrites in `vercel.json` do in production (plain `python -m http.server` would answer 404 for them). Supabase email-confirmation settings determine whether a new user must confirm their email before signing in.
 
 ## Provision an existing practice account
 
@@ -119,7 +120,7 @@ pip install -r tests\requirements-test.txt
 .\tests\run-tests.ps1
 ```
 
-`run-tests.ps1` runs ruff, then the `regression` suites (unit, integration, browser, live), `accessibility_security` and `reliability`, stopping at the first failure. Expected: 192 passed, 1 skipped. Add `-SkipBrowser` to leave out the browser tests.
+`run-tests.ps1` runs ruff, then the `regression` suites (unit, integration, browser, live), `accessibility_security` and `reliability`, stopping at the first failure. Expected: 202 passed, 1 skipped. Add `-SkipBrowser` to leave out the browser tests.
 
 The browser tests use Microsoft Edge on Windows, or Chromium after `python -m playwright install chromium` with `$env:PLAYWRIGHT_CHANNEL = ""`. The `live` suite runs only against a dedicated test Supabase project and skips itself otherwise. GitHub Actions runs the same checks through `.github/workflows/regression-tests.yml`.
 

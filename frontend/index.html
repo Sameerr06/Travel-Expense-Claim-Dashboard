@@ -4,13 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Expense Claims — Travel &amp; Expense Review</title>
+  <link rel="icon" type="image/png" href="/src/assets/favicon.png" />
   <link rel="stylesheet" href="src/styles/styles.css" />
 </head>
 <body>
   <a class="skip-link" href="#list-section">Skip to main content</a>
   <header class="appbar">
     <div class="appbar-inner">
-      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">TE</span>Travel &amp; Expense</a>
+      <a class="brand" href="index.html"><img class="brand-mark" src="/src/assets/logo.png" alt="" width="32" height="32" />Travel &amp; Expense</a>
       <nav class="appnav" aria-label="Primary">
         <a href="index.html" aria-current="page" data-signed-in-only hidden>Claims</a>
         <a href="create.html" data-employee-only hidden>New claim</a>
@@ -25,23 +26,38 @@
     </div>
   </header>
 
-  <section id="signed-out-panel" tabindex="-1" class="auth-wrap" style="max-width: 640px;" aria-label="Choose how to sign in" hidden>
-    <div class="page-header" style="justify-content: center; text-align: center;">
-      <div>
-        <h1>Welcome</h1>
-        <p>Choose how you want to sign in.</p>
+  <!-- Landing page for signed-out visitors. Words only: policy limits and
+       categories come from the API after sign-in. -->
+  <section id="signed-out-panel" tabindex="-1" class="landing" aria-labelledby="landing-title" hidden>
+    <div class="landing-hero">
+      <h1 id="landing-title">Expense claims, checked before they're paid.</h1>
+      <p>Employees submit trip expenses with their receipts. A finance reviewer approves or rejects each claim against the company's expense policy, and every decision stays on record.</p>
+      <div class="landing-actions">
+        <a class="btn" href="/employee">I'm an employee</a>
+        <a class="btn btn-secondary" href="/reviewer">I'm a finance reviewer</a>
       </div>
     </div>
-    <div class="role-choice">
-      <a href="employee-login.html">
-        <strong>Employee</strong>
-        <span>Submit expense claims and track their review.</span>
-      </a>
-      <a href="reviewer-login.html">
-        <strong>Finance reviewer</strong>
-        <span>Review submitted claims against the expense policy.</span>
-      </a>
-    </div>
+
+    <section class="card landing-steps" aria-labelledby="steps-title">
+      <h2 id="steps-title">How it works</h2>
+      <!-- role="list": list-style none hides the list from Safari/VoiceOver otherwise. -->
+      <ol class="route" role="list">
+        <li>
+          <h3>Submit</h3>
+          <p>An employee records an expense against one of their trips: category, amount, date and the receipt.</p>
+        </li>
+        <li>
+          <h3>Review</h3>
+          <p>A finance reviewer checks the receipt and the category limit. Nobody can approve their own claim.</p>
+        </li>
+        <li>
+          <h3>Decided and on record</h3>
+          <p>The new status and the decision history are saved together, so a claim and its record always agree.</p>
+        </li>
+      </ol>
+    </section>
+
+    <p class="landing-built">Built with FastAPI, Supabase (sign-in and PostgreSQL with row-level security) and plain HTML, CSS and JavaScript.</p>
   </section>
 
   <main id="list-section" tabindex="-1" class="page" hidden>

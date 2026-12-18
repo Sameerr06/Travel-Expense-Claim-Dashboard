@@ -136,16 +136,14 @@ main:focus,
   white-space: nowrap;
 }
 
+/* The logo: white line art on the primary blue (src/assets/logo.png). */
 .brand-mark {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
+  display: block;
+  flex: none;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   background: var(--primary);
-  color: #fff;
-  font-size: 0.8rem;
-  font-weight: 800;
 }
 
 .appnav {
@@ -1509,5 +1507,149 @@ button:active:not(:disabled) {
   .btn:not(.btn-secondary):not(.btn-ghost)::after,
   button:not(.btn-secondary):not(.btn-ghost):not(.link-button):not(.segment__item)::after {
     display: none;
+  }
+}
+
+/* ---------- Landing (signed-out home) ---------- */
+/* One distinctive element: the "How it works" steps drawn as a trip route,
+   stops joined by a dashed line (across on wide screens, down on phones). */
+
+.landing {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: clamp(2.5rem, 7vw, 5rem) clamp(1.25rem, 3vw, 2.5rem) 3rem;
+}
+
+.landing:focus {
+  outline: none;
+}
+
+.landing-hero {
+  max-width: 40rem;
+}
+
+.landing-hero h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.landing-hero p {
+  max-width: 36rem;
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: 1.08rem;
+}
+
+.landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.landing-actions .btn {
+  padding: 0.75rem 1.25rem;
+  font-size: 1rem;
+}
+
+.landing-steps {
+  margin-top: clamp(2.5rem, 6vw, 4rem);
+  padding: 1.5rem clamp(1.25rem, 3vw, 2rem) 1.75rem;
+}
+
+.landing-steps h2 {
+  margin: 0 0 1.25rem;
+  font-size: 1.1rem;
+}
+
+.route {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: stop;
+}
+
+.route li {
+  position: relative;
+  padding-top: 2.75rem;
+  counter-increment: stop;
+}
+
+/* The stop marker: the step number in a ring. The last stop is green: decided. */
+.route li::before {
+  content: counter(stop);
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.route li:last-child::before {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+/* The route between stops, ending just short of the next marker. */
+.route li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(1rem - 1px);
+  left: 2.5rem;
+  right: -1rem;
+  border-top: 2px dashed var(--border-strong);
+}
+
+.route h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.route p {
+  margin: 0.3rem 0 0;
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+
+.landing-built {
+  margin: 1.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .route {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+
+  .route li {
+    min-height: 2rem;
+    padding: 0.2rem 0 0 3rem;
+  }
+
+  .route li:not(:last-child)::after {
+    top: 2.5rem;
+    bottom: -0.75rem;
+    left: calc(1rem - 1px);
+    right: auto;
+    border-top: 0;
+    border-left: 2px dashed var(--border-strong);
   }
 }

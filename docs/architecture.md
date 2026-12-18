@@ -9,8 +9,8 @@ Only the components the application actually uses. There is no file storage: a r
 ```mermaid
 flowchart LR
     U["Browser<br/>employee or finance reviewer"]
-    subgraph FE["Static frontend: frontend/<br/>(Vercel in production, python -m http.server locally)"]
-        P["Pages: index, create, detail,<br/>employee-login, reviewer-login (.html)"]
+    subgraph FE["Static frontend: frontend/<br/>(Vercel in production, dev_server.py locally)"]
+        P["Pages: index (landing / claims list), create, detail,<br/>signin (at /employee and /reviewer)"]
         S["src/services/api_client.js<br/>auth_service.js, claims_service.js"]
     end
     subgraph BE["FastAPI: backend/<br/>(Render in production, uvicorn locally)"]
@@ -43,7 +43,7 @@ Production status: Render and Vercel are configured in the repository (`render.y
   - The route is `backend/src/routes/claim_routes.py`, `review_claim` at line 100: `POST /api/claims/{claim_id}/review`.
   - It runs through `backend/src/controllers/claim_controller.py` (`review_claim`, line 114), then `backend/src/service/workflow_service.py` (`WorkflowService.review_claim`, line 25), then `backend/src/repository/claim_repository.py` (`review_claim_atomic`, line 261).
 - **Supabase Auth identity/session flow:**
-  - The sign-in page (`frontend/src/pages/auth/login.js` via `auth_service.js`) posts email and password to Supabase Auth, keeps the session, and asks `GET /api/me` for the verified role.
+  - The sign-in page (`frontend/signin.html`, shown at `/employee` and `/reviewer`; `frontend/src/pages/auth/login.js` reads the role from the address and uses `auth_service.js`) posts email and password to Supabase Auth, keeps the session, and asks `GET /api/me` for the verified role.
   - On every API request, `backend/src/service/auth_service.py` `get_current_user` (line 34) reads the bearer token. It then calls `backend/src/repository/auth_repository.py` `verify_token` (line 16), which asks Supabase Auth to check the token.
   - The role comes from the caller's `profiles` row, never from the request.
   - `backend/database.py` `get_user_supabase_client` (line 9) builds a client that queries as that user, so RLS applies.

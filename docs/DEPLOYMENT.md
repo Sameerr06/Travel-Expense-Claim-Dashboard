@@ -51,7 +51,7 @@ No service-role or secret key is used anywhere. `frontend/build.mjs` stops the b
 3. Verify the schema: run `supabase/production/schema-check.sql` (read-only) and compare the result with `schema-fingerprint-fresh-build.csv` from the Day 19 evidence. Compare with `\n` line endings: the CSV may be checked out with `\r\n` inside the multi-line policy text. A difference means a migration step is missing or the project has drifted. Investigate before going on.
 4. **Authentication → URL Configuration**:
    - Site URL: `https://<project>.vercel.app`
-   - Redirect URLs: `https://<project>.vercel.app/employee-login.html` and `https://<project>.vercel.app/reviewer-login.html`
+   - Redirect URLs: `https://<project>.vercel.app/employee` and `https://<project>.vercel.app/reviewer`
 
    The Vercel URL is known only after step 3 below, so come back to this step then.
 5. Demo accounts. In **Authentication → Users → Add user**, create `demo.employee@example.com` and `demo.reviewer@example.com` with **Auto Confirm User** ticked. Choose the passwords yourself and keep them out of Git and out of the evidence. The sign-up trigger from migration 0003 creates an `employee` profile for each.
@@ -94,7 +94,7 @@ curl.exe -i https://<service>.onrender.com/api/claims        # 401 unauthorized
 | Environment variables (Production) | `API_BASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` |
 | Settings → Git → Production Branch | `Project-Implementation` (Vercel uses `main` by default) |
 
-The build copies the pages and `frontend/src/` to `dist/` and writes `dist/config.js` from the three variables. Pages are plain files (`detail.html?id=…`), so a direct link or a refresh loads the same file and needs no rewrite rule. Vercel preview deployments get other URLs. CORS does not allow them, which is intended: only the production URL talks to the production API.
+The build copies the pages and `frontend/src/` to `dist/` and writes `dist/config.js` from the three variables. Pages are plain files (`detail.html?id=…`), so a direct link or a refresh loads the same file. The only rewrites are the two sign-in addresses: `vercel.json` shows `signin.html` at `/employee` and `/reviewer`, and permanently redirects the old `/employee-login.html` and `/reviewer-login.html` there. `prod_smoke.py` checks all four. After the deploy, also open `/employee` and `/reviewer` in a browser and refresh each: the heading must read "Employee sign in" and "Reviewer sign in". Vercel preview deployments get other URLs. CORS does not allow them, which is intended: only the production URL talks to the production API.
 
 After the first deploy: set Render's `ALLOWED_ORIGIN` to the exact production URL, finish Supabase step 4, then redeploy Render.
 
@@ -102,7 +102,7 @@ After the first deploy: set Render's `ALLOWED_ORIGIN` to the exact production UR
 
 The script and its instructions are in `tests/release/`.
 
-- `prod_smoke.py` checks the whole production stack: health, CORS, browser config, both demo sign-ins, creating one fictional claim, three denied actions with no-change checks, the reviewer approval, and the persisted state. It writes one fictional claim and one review per run.
+- `prod_smoke.py` checks the whole production stack: health, CORS, browser config, both demo sign-ins, creating one fictional claim, the `/employee` and `/reviewer` addresses and the old-address redirects, three denied actions with no-change checks, the reviewer approval, and the persisted state. It writes one fictional claim and one review per run.
 - Then check by hand in a browser: sign in on both login pages, open a claim's detail URL in a new tab and refresh it. In DevTools → Network, all API calls should go to the Render host.
 
 ## Rollback

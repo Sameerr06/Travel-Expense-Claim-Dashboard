@@ -5,16 +5,18 @@
 - Frontend server: the real frontend files (the web root) on 127.0.0.1:5516. Only
   config.js is replaced, so the page talks to the local API and to a fake
   Supabase host (http://supabase.invalid) that the browser test intercepts.
-  A real frontend/config.js on disk is never served.
+  A real frontend/config.js on disk is never served. /employee and /reviewer
+  serve signin.html, like the rewrites in frontend/vercel.json.
 """
 
 import threading
 import time
 from contextlib import contextmanager
+from pathlib import Path
 
 import uvicorn
 from starlette.applications import Starlette
-from starlette.responses import Response
+from starlette.responses import FileResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -36,8 +38,13 @@ def frontend_app(frontend_dir) -> Starlette:
     async def config_js(_request):
         return Response(TEST_CONFIG_JS, media_type="text/javascript")
 
+    async def sign_in_page(_request):
+        # /employee and /reviewer show the shared sign-in page, as the Vercel rewrites do.
+        return FileResponse(Path(frontend_dir) / "signin.html")
+
     return Starlette(routes=[
         Route("/config.js", config_js),
+        *[Route(path, sign_in_page) for path in ("/employee", "/employee/", "/reviewer", "/reviewer/")],
         Mount("/", app=StaticFiles(directory=str(frontend_dir), html=True)),
     ])
 

@@ -3,6 +3,16 @@
   "framework": null,
   "buildCommand": "node build.mjs",
   "outputDirectory": "dist",
+  "redirects": [
+    { "source": "/employee-login.html", "destination": "/employee", "permanent": true },
+    { "source": "/reviewer-login.html", "destination": "/reviewer", "permanent": true }
+  ],
+  "rewrites": [
+    { "source": "/employee", "destination": "/signin.html" },
+    { "source": "/employee/", "destination": "/signin.html" },
+    { "source": "/reviewer", "destination": "/signin.html" },
+    { "source": "/reviewer/", "destination": "/signin.html" }
+  ],
   "headers": [
     {
       "source": "/config.js",

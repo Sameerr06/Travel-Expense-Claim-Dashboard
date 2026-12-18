@@ -23,7 +23,7 @@ Demo accounts (safe fictional accounts only; do not place passwords in this file
    - Today expense claims are checked informally. No one confirms the receipt or the category limit, a reviewer could approve their own claim, and there is no record of who decided.
    - Two roles: an employee submits claims, and a finance reviewer decides. The rule: approval needs a receipt, an amount within the category limit (Meals Rs 1500), and a reviewer who is not the owner.
 2. **Sign-in and starting state (0:45–1:30):**
-   - Open the site and choose **Employee sign in** (`employee-login.html`). Sign in as `demo.employee@example.com`.
+   - Open the site: the landing page explains the app in two lines and shows how a claim moves (submit, review, decided). Choose **I'm an employee** (`/employee`) and sign in as `demo.employee@example.com`.
    - Point out that the page keeps the session only after `/api/me` confirms the role is `employee`.
    - The claims list shows "My claims".
 3. **Main user journey (1:30–3:30):**
@@ -31,7 +31,7 @@ Demo accounts (safe fictional accounts only; do not place passwords in this file
    - The detail page announces "Claim submitted for review." and shows status Submitted, "Within limit".
    - Note the claim ID in the address bar (`detail.html?id=…`).
    - Create a second claim the same way: Meals, amount **1501**, description "Demo dinner <date>". The detail page shows "Over limit".
-   - Reviewer window: sign in on `reviewer-login.html` as `demo.reviewer@example.com`. The review queue lists both Submitted claims with the employee's name.
+   - Reviewer window: open `/reviewer` (or **I'm a finance reviewer** on the landing page) and sign in as `demo.reviewer@example.com`. The review queue lists both Submitted claims with the employee's name.
    - Open the 1200 claim, choose **Approve**, comment "Within policy" → **Submit decision**. The page announces "Claim approved.", and Review history shows one entry: the reviewer's name, Approved and the time.
 4. **Persisted record/result and evidence reference (3:30–4:30):**
    - In the employee window, open the same `detail.html?id=…` link in a new tab and refresh: status Approved, with the same single history entry.
