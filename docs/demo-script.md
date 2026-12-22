@@ -2,15 +2,15 @@
 
 Project: Travel & Expense Review System (Project 09). Employees submit travel expense claims, and finance reviewers approve or reject them against the expense policy, with a saved decision history.
 
-Deployed frontend URL: **not deployed yet**. It will be `https://<project>.vercel.app` once Vercel is set up (`docs/DEPLOYMENT.md` §3). Until then, rehearse on the local stack (`.\start-dev.ps1`, http://127.0.0.1:5500/index.html).
+Deployed frontend URL: https://travel-expense-claim-dashboard.vercel.app (sign-in at `/employee` and `/reviewer`). Locally: `.\start-dev.ps1`, http://127.0.0.1:5500/index.html.
 
-API URL: **not deployed yet**. It will be `https://<service>.onrender.com` (`docs/DEPLOYMENT.md` §2); locally `http://127.0.0.1:3001`.
+API URL: https://travel-expense-api-3ane.onrender.com; locally `http://127.0.0.1:3001`. The free Render instance sleeps when idle, so open `https://travel-expense-api-3ane.onrender.com/health` about a minute before the demo.
 
 Demo accounts (safe fictional accounts only; do not place passwords in this file):
 - `demo.employee@example.com`: role `employee`, owns the trip "Demo Client Visit (fictional)", 2026-12-15 to 2026-12-17.
 - `demo.reviewer@example.com`: role `finance_reviewer`.
 - Both are created in Supabase **Authentication → Users** with "Auto Confirm User". Their passwords stay in the presenter's password manager.
-- `supabase/production/demo-data.sql` then gives the reviewer its role and the employee its trip. As of 2026-12-18 neither account exists yet.
+- `supabase/production/demo-data.sql` then gives the reviewer its role and the employee its trip. Both accounts were created and `demo-data.sql` was run on 2026-12-22.
 
 ## Starting state (set up before every run)
 
@@ -50,20 +50,16 @@ Demo accounts (safe fictional accounts only; do not place passwords in this file
 ## Rehearsal check
 - [x] Demo starts from a known state: the steps above, with `demo-data.sql` safe to re-run.
 - [x] Fictional data only: example.com accounts, a fictional trip and made-up amounts.
-- [ ] Successful journey verified on the deployed app. **Not yet:** not deployed, and the demo accounts don't exist yet. The same journey passes locally in the browser test `test_employee_submits_claim_and_reviewer_approves_it` and in `request-trace.txt`.
-- [ ] Boundary case verified on the deployed app. **Not yet.** The limit rule passes in the automated tests:
+- [x] Successful journey verified on the deployed app, on 2026-12-22. `prod_smoke.py` passed 27 of 27: the demo employee created a 450 Meals claim, the demo reviewer approved it, and a second decision was refused. In the browser, both accounts signed in, and the claim's detail page opened from its address and survived a refresh. The same journey clicked through the screens is still to be rehearsed with a timer.
+- [ ] Boundary case verified on the deployed app. **Not yet** (it is part of the timed rehearsal). The limit rule passes in the automated tests:
   - Meals at exactly 1500 is approved (`test_amount_exactly_at_limit_can_be_approved` and the integration `test_amount_exactly_at_category_limit_can_be_approved`).
   - Meals at 1500.01, the first amount over the limit, is refused with `limit_exceeded` and nothing is written (`test_rejected_review_never_calls_the_atomic_write`).
   - Over-limit through the API with no change stored is covered by `test_rejected_reviews_change_neither_claim_nor_history` (a Lodging claim at 4000.01).
   - The exact on-screen text for a Meals 1501 claim is seen only in the live demo.
 - [x] No secrets or private data visible. The browser shows only the publishable key in `config.js`, the passwords are never typed on screen in a readable field, and the dashboard tabs stay closed during the demo.
-- [ ] Total time is 5–7 minutes. Planned at about 6:30; not timed yet, because a timed rehearsal needs the deployed app.
+- [ ] Total time is 5–7 minutes. Planned at about 6:30; not timed yet.
 
 ## Actual result and remaining issues
-- On 2026-12-18 the demo could not be run on the deployed app: Render and Vercel are not set up yet (on hold by the student's decision), and the two demo accounts are not created.
-- What is verified: every step of the journey and both boundary cases pass in the automated tests, and the request trace on the local stack.
-- To finish:
-  1. Create the demo accounts and run `demo-data.sql`.
-  2. Deploy (`docs/DEPLOYMENT.md`).
-  3. Run `prod_smoke.py`.
-  4. Rehearse this script once with a timer and fill in the URLs above.
+- 2026-12-22: the app is deployed, the demo accounts exist, and `prod_smoke.py` passed 27 of 27 against production. Both demo accounts signed in through the browser, and the test claim's detail page loaded from its address and after a refresh.
+- Verified elsewhere: every step of the journey and both boundary cases pass in the automated tests, and in the request trace on the local stack.
+- To finish: rehearse this script once with a timer on the deployed app, including the Meals 1501 boundary claim.

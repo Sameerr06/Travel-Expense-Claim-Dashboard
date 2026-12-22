@@ -29,7 +29,7 @@ flowchart LR
     RP -- "PostgREST with the caller's token<br/>(RLS applies)" --> DB
 ```
 
-Production status: Render and Vercel are configured in the repository (`render.yaml`, `frontend/vercel.json`, `frontend/build.mjs`) but **not deployed yet**. The Supabase project is live. See `docs/DEPLOYMENT.md`.
+Production status: deployed on 2026-12-22. The frontend is at https://travel-expense-claim-dashboard.vercel.app (Vercel) and the API at https://travel-expense-api-3ane.onrender.com (Render), with the Supabase project above. The production smoke test passed 27 of 27. See `docs/DEPLOYMENT.md`.
 
 ## Components
 

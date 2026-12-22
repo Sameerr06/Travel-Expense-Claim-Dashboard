@@ -67,7 +67,7 @@ start-dev.ps1            starts the backend and frontend locally
   - Frontend on Vercel (root `frontend`, output `dist`).
   - API on Render (`render.yaml`, region Singapore, free plan).
   - Supabase project `rtkmrahczkhjphmkfsbx` (Tokyo), which is used for both development and production (mentor decision, 2026-12-18).
-  - Render and Vercel are **not set up yet**.
+  - Deployed on 2026-12-22 from commit `a961f4f`: site `https://travel-expense-claim-dashboard.vercel.app`, API `https://travel-expense-api-3ane.onrender.com`.
 
 The diagram and a full request trace are in `docs/architecture.md`.
 
@@ -188,12 +188,14 @@ One `StarletteDeprecationWarning` from the test client is expected.
 
 Database check on real PostgreSQL: `tests/release/release_check.py` builds a throwaway PostgreSQL, applies 0001–0007, runs the demo seed and checks the RLS and `review_claim()` cases. Its README explains the setup. The 2026-12-18 run passed (`Week 4/Day 19/docs/evidence/release-check.txt`).
 
-CI: `.github/workflows/regression-tests.yml` runs the same lint and suites on every push to `Project-Implementation` and on pull requests. The first run in this repository has not been checked yet.
+CI: `.github/workflows/regression-tests.yml` runs the same lint and suites on every push to `Project-Implementation` and on pull requests. Run #2 (commit `a961f4f`) passed on 2026-12-18.
 
 ## Deployment
 
-- **Frontend URL:** not deployed yet. It will be `https://<project>.vercel.app`.
-- **API URL:** not deployed yet. It will be `https://<service>.onrender.com`.
+- **Frontend URL:** https://travel-expense-claim-dashboard.vercel.app (Vercel project `travel-expense-claim-dashboard`, production branch `Project-Implementation`, root `frontend`).
+- **API URL:** https://travel-expense-api-3ane.onrender.com (Render service `travel-expense-api`, Singapore, free plan).
+- **Deployed:** 2026-12-22, commit `a961f4f`. The production smoke test passed 27 of 27 cases the same day (claim `da1a00cb-f0b2-4db9-a7aa-cca279b96087`).
+- **Supabase Auth URLs:** Site URL is the frontend URL; redirect URLs are `/employee` and `/reviewer` on it.
 - **Database project reference (non-secret identifier only):** `rtkmrahczkhjphmkfsbx`, Northeast Asia (Tokyo).
 
 Deployment steps and health checks (the full version is `docs/DEPLOYMENT.md`):
@@ -214,6 +216,7 @@ Deployment steps and health checks (the full version is `docs/DEPLOYMENT.md`):
 6. **Roll back:** redeploy the previous successful deploy in Render or Vercel. Database changes are forward-only; the Rollback section of `DEPLOYMENT.md` explains.
 
 Free tier behaviour:
+- Deleting a demo account in **Authentication → Users** leaves its `profiles` row behind, and re-creating the same email then fails with "Database error creating new user" (the email is unique in `profiles`). Delete the orphaned profile (and any trip it owns) first, then re-create the account and re-run `demo-data.sql`. This happened once on 2026-12-22.
 - Render sleeps after about 15 minutes idle, so the first call can take up to a minute.
 - A free Supabase project pauses after about a week without activity. Resume it from the dashboard.
 
